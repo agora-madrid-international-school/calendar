@@ -1,0 +1,31 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//calforge//calforge//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:7c946e11@calforge
+DTSTAMP:20261201T211609Z
+DTSTART:20261216T080000Z
+DTEND:20261216T120000Z
+SUMMARY:Donación de Sangre en el colegio / Blood donation at the School
+DESCRIPTION:Queridas familias y compañeros:\nEl miércoles 16 de diciembre
+ \, nuestro parking se convertirá durante unas horas en un punto de donaci
+ ón de sangre abierto a familias y empleados del colegio.\n📅 Martes\, 1
+ 6 de diciembre\n🕘 9:00–13:00 h\n📍 Parking del colegio\nNos encanta
+ ría que nuestra comunidad se volcara con esta iniciativa. Y tenemos un pe
+ queño reto añadido: cada familia que done conseguirá 1 punto para la Ho
+ use de sus hijos. 🏠❤️\nPorque hay puntos que ayudan a ganar…  Y o
+ tros que significan mucho más.\n¡Os esperamos!\nUn abrazo.\nEquipo Direc
+ tivo Agora Madrid\n-------------------------------------------------------
+ --\n\nDear Families and Colleagues\,\nOn Wednesday 16 December\, our schoo
+ l car park will become a blood donation point for a few hours\, open to fa
+ milies and staff.\n📅 16 December\n🕘 9:00 am–1:00 pm\n📍 School c
+ ar park\nWe would love to see our community come together and support this
+  important initiative. And there’s a little House challenge too: every f
+ amily who donates blood will earn 1 point for their child’s House! 🏠
+ ❤️\nBecause some points help you win… and some mean so much more.\nW
+ e hope to see many of you there!\nWarm regards\,
+LOCATION:Parking del centro / School car park
+END:VEVENT
+END:VCALENDAR

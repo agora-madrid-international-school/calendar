@@ -1,0 +1,33 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//calforge//calforge//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:da1a8b24@calforge
+DTSTAMP:20261202T153122Z
+DTSTART:20261209T090000Z
+DTEND:20261209T120000Z
+SUMMARY:Salida Museo Arqueológico / Archaeological Museum Field Trip
+DESCRIPTION:Estimadas familias de 5º de Primaria – PEP 8 \n\nEl miércol
+ es 9 de diciembre visitaremos el Museo Arqueológico para realizar la acti
+ vidad “Edad Media: visigodos y Al-Ándalus”. \n\nConoceremos de una fo
+ rma atractiva y acorde a la edad de nuestros alumnos los principales aspec
+ tos políticos\, sociales y económicos de ambos pueblos\, con especial at
+ ención a los avances técnicos\, económicos y científicos de Al-Ándalu
+ s. \n\nLos alumnos irán acompañados en todo momento por sus profesoras. 
+ \n\nSaldremos del colegio a 10:00h y llegaremos al colegio sobre 13:00h \n
+ \nEsperamos que esta actividad sea de su agrado e interés. \n\nReciban un
+  cordial saludo. \n\nAna Belén Bustillo \nDirectora de Primaria \nanabele
+ n.bustillo@agoraism.com  \n\n ----------------------------------\n\nDear 5
+ th Grade\, PYP 8\, Families\, \n\nOn Wednesday\, December 9\, students wil
+ l visit the Archaeological Museum to participate in the activity “Middle
+  Ages: Visigoths and Al-Andalus.” \n\nStudents will learn about the main
+  political\, social\, and economic aspects of both cultures\, with special
+  attention to the technical\, economic\, and scientific advances of Al-And
+ alus. \n\nStudents will be accompanied at all times by their teachers. \n\
+ nThey will leave the school at 10:00 am and return around 13:00 pm. \n\nWe
+  hope our students enjoy this activity. \n\nBest regards\, \n\nAna Belén 
+ Bustillo \nHead of Primary School \nanabelen.bustillo@agoraism.com
+END:VEVENT
+END:VCALENDAR

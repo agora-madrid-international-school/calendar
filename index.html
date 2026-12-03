@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Generador de circulares — Agora</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:1200px;margin:2em auto;padding:0 1em;background:#f0f4f8;color:#333}
+  h1{color:#0d679f;margin-bottom:.2em}
+  .subtitle{color:#666;margin-bottom:1.5em}
+  fieldset{border:1px solid #d0d8e0;border-radius:8px;margin-bottom:1em;padding:1em 1.2em;background:#fff}
+  legend{font-weight:600;color:#0d679f;padding:0 .5em}
+  label{display:block;margin:.6em 0 .2em;font-size:.85em;font-weight:500;color:#444}
+  input[type=text],input[type=datetime-local],select,textarea{width:100%;padding:.5em .6em;border:1px solid #c8d0d8;border-radius:4px;font-family:inherit;font-size:.95em;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:#0d679f;box-shadow:0 0 0 2px rgba(13,103,159,.15)}
+  input[readonly]{background:#f5f7f9;color:#555;cursor:not-allowed}
+  textarea{min-height:14em;resize:vertical;font-family:"SF Mono",Consolas,monospace;font-size:.85em;line-height:1.4}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:1em}
+  .flex-row{display:flex;gap:1em;align-items:flex-end;margin-bottom:1em}
+  button{background:#0d679f;color:#fff;border:none;padding:.6em 1.2em;border-radius:5px;cursor:pointer;font-size:.95em;font-weight:500;margin-right:.5em;transition:background .15s}
+  button:hover{background:#095077}
+  button.secondary{background:#6b7c8c}button.secondary:hover{background:#556270}
+  button.green{background:#0a7d3a}button.green:hover{background:#08622d}
+  button.danger{background:#c0392b;border:none;margin:0}
+  button.danger:hover{background:#a93226}
+  .toolbar{margin-bottom:1em;display:flex;align-items:center;flex-wrap:wrap;gap:.5em}
+  .status{color:#0a7d3a;font-size:.9em;margin-left:auto;font-weight:bold}
+  .status.error{color:#c0392b}
+  .tabs{display:flex;margin-bottom:0}
+  .tab{padding:.6em 1.4em;cursor:pointer;background:#d0d8e0;border:1px solid #b8c4d0;border-bottom:none;border-radius:8px 8px 0 0;font-size:.9em;font-weight:500;color:#555;margin-right:2px}
+  .tab.active{background:#fff;color:#0d679f;border-color:#d0d8e0}
+  .panel{background:#fff;border:1px solid #d0d8e0;border-radius:0 8px 8px 8px;padding:1em}
+  iframe{width:100%;height:700px;border:none}
+  .hint{font-size:.8em;color:#888;margin-top:.3em}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<h1>Generador de circulares</h1>
+<p class="subtitle">Rellena los campos, pega el texto y pulsa <strong>Generar</strong>. Después copia el HTML o el texto formateado.</p>
+
+<fieldset>
+  <legend>Fechas</legend>
+  <label style="display:flex;align-items:center;gap:.5em;margin:0 0 .6em">
+    <input type="checkbox" id="usarHoy" checked style="width:auto" onchange="toggleFechaHoy()">
+    Usar la fecha de hoy (automático)
+    <button type="button" class="secondary" onclick="rellenarFechaHoy()"
+            style="margin-left:auto;padding:.35em .9em;font-size:.85em">↻ Actualizar a hoy</button>
+  </label>
+  <div class="row">
+    <div><label>Fecha en español</label><input type="text" id="fechaES" oninput="debouncedGenerar()"></div>
+    <div><label>Fecha en inglés</label><input type="text" id="fechaEN" oninput="debouncedGenerar()"></div>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Firma</legend>
+  <div class="flex-row">
+    <div style="flex:1">
+      <label>Seleccionar firma guardada</label>
+      <select id="firmaSelect" onchange="seleccionarFirma()"></select>
+    </div>
+    <button type="button" class="danger" onclick="eliminarFirma()" style="padding:.5em 1em; height:35px;">Eliminar firma</button>
+  </div>
+  
+  <label style="display:flex;align-items:center;gap:.5em;margin:1em 0;font-size:.95em;color:#0d679f;font-weight:bold;">
+    <input type="checkbox" id="firmaEsOrganismo" style="width:auto" onchange="toggleOrganismo()"> 
+    Firmar como organismo (oculta el departamento y deja 2 líneas)
+  </label>
+
+  <div class="row">
+    <div><label>Nombre / Organismo</label><input type="text" id="firmaNombre" oninput="debouncedGenerar()"></div>
+    <div><label>Email</label><input type="text" id="firmaEmail" oninput="debouncedGenerar()"></div>
+  </div>
+  
+  <div class="row" id="deptoContainer">
+    <div><label>Departamento (ES)</label><input type="text" id="firmaDeptoES" oninput="debouncedGenerar()"></div>
+    <div><label>Department (EN)</label><input type="text" id="firmaDeptoEN" oninput="debouncedGenerar()"></div>
+  </div>
+  
+  <button type="button" class="green" onclick="guardarFirma()" style="margin-top:1em;">Guardar nueva firma en el desplegable</button>
+</fieldset>
+
+<fieldset>
+  <legend>Evento de calendario</legend>
+  <label style="display:flex;align-items:center;gap:.5em;margin:0 0 1em 0; font-weight:bold; color:#0d679f;">
+    <input type="checkbox" id="incluirCal" checked style="width:auto" onchange="toggleCalendario()"> 
+    Incluir botones de calendario en esta circular
+  </label>
+  
+  <div id="calFields">
+    <label>Título del evento</label>
+    <input type="text" id="evTitle" value="Globeducate University Week 2026." oninput="debouncedGenerar()">
+    <div class="row">
+      <div><label>Inicio (hora CET)</label><input type="datetime-local" id="evStart" value="2026-11-30T11:00" oninput="debouncedGenerar()"></div>
+      <div><label>Fin (hora CET)</label><input type="datetime-local" id="evEnd" value="2026-12-04T14:00" oninput="debouncedGenerar()"></div>
+    </div>
+    <label>Lugar</label>
+    <input type="text" id="evLocation" value="Agora Madrid International School" oninput="debouncedGenerar()">
+    <label>URL externa del .ics <span class="hint">(Pega aquí el enlace de tu GitHub)</span></label>
+    <input type="text" id="icsURL" placeholder="https://agora-madrid-international-school.github.io/calendar/ejemplo.ics" oninput="debouncedGenerar()">
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Texto del mensaje</legend>
+  <label>Texto en español <span class="hint">(pega desde Outlook/Word; se conservan los saltos)</span></label>
+  <textarea id="textoES" placeholder="Pega aquí el texto en español..." oninput="debouncedGenerar()"></textarea>
+  <label>Texto en inglés</label>
+  <textarea id="textoEN" placeholder="Paste the English text here..." oninput="debouncedGenerar()"></textarea>
+</fieldset>
+
+<div class="toolbar">
+  <button onclick="generar()">Generar</button>
+  <button class="secondary" onclick="copiarHTML()">Copiar HTML</button>
+  <button class="secondary" onclick="copiarRichText()">Copiar texto formateado</button>
+  <button class="green" onclick="descargarICS()">Descargar .ics</button>
+  <button class="secondary" onclick="cargarEjemplo()" style="margin-left:auto">Cargar ejemplo</button>
+  <span class="status" id="status"></span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('preview')">Vista previa</div>
+  <div class="tab" onclick="showTab('source')">Código HTML</div>
+</div>
+<div class="panel">
+  <div id="preview"><iframe id="previewFrame"></iframe></div>
+  <div id="source" style="display:none"><textarea id="output" readonly style="min-height:40em"></textarea></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+/* ================================================================
+   FECHA AUTOMÁTICA
+   ================================================================ */
+const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MESES_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function fechaAuto() {
+  const parts = new Intl.DateTimeFormat('es-ES', { timeZone:'Europe/Madrid', day:'numeric', month:'numeric', year:'numeric' }).formatToParts(new Date());
+  const v = t => parts.find(p => p.type === t).value;
+  const dia = +v('day'), mes = +v('month') - 1, anyo = +v('year');
+  return {
+    es: `${dia} de ${MESES_ES[mes]} de ${anyo}`,
+    en: `${dia} ${MESES_EN[mes]} ${anyo}`
+  };
+}
+
+function rellenarFechaHoy() {
+  const f = fechaAuto();
+  $('fechaES').value = f.es;
+  $('fechaEN').value = f.en;
+}
+
+function toggleFechaHoy() {
+  const on = $('usarHoy').checked;
+  $('fechaES').readOnly = on;
+  $('fechaEN').readOnly = on;
+  if (on) rellenarFechaHoy();
+  generar();
+}
+
+/* ================================================================
+   SISTEMA DE FIRMAS
+   ================================================================ */
+const defaultFirmas = [
+  { name: 'Alfonso González Rueda', deptES: 'Departamento de Orientación', deptEN: 'School Guidance Department', email: 'alfonso.gonzalez@agoraism.com', isOrg: false },
+  { name: 'Alberto Sánchez', deptES: 'Coordinador de Deportes', deptEN: 'Sports Coordinator', email: 'alberto.sanchez@agoraism.com', isOrg: false },
+  { name: 'Departamento de Orientación', deptES: '', deptEN: '', email: 'orientacion@agoraism.com', isOrg: true }
+];
+
+let firmas = JSON.parse(localStorage.getItem('firmasCirculares')) || defaultFirmas;
+
+function actualizarDropdown() {
+  const sel = $('firmaSelect');
+  sel.innerHTML = '';
+  firmas.forEach((f, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    const tipo = f.isOrg ? 'Organismo' : f.deptES;
+    opt.textContent = `${f.name} ${tipo ? '('+tipo+')' : ''}`;
+    sel.appendChild(opt);
+  });
+}
+
+function toggleOrganismo() {
+  const isOrg = $('firmaEsOrganismo').checked;
+  $('deptoContainer').classList.toggle('hidden', isOrg);
+  generar();
+}
+
+function seleccionarFirma() {
+  const idx = $('firmaSelect').value;
+  if (idx !== '' && firmas[idx]) {
+    const f = firmas[idx];
+    $('firmaNombre').value = f.name;
+    $('firmaDeptoES').value = f.deptES || '';
+    $('firmaDeptoEN').value = f.deptEN || '';
+    $('firmaEmail').value = f.email;
+    $('firmaEsOrganismo').checked = f.isOrg || false;
+    toggleOrganismo();
+  }
+}
+
+function guardarFirma() {
+  const name = $('firmaNombre').value.trim();
+  const deptES = $('firmaDeptoES').value.trim();
+  const deptEN = $('firmaDeptoEN').value.trim();
+  const email = $('firmaEmail').value.trim();
+  const isOrg = $('firmaEsOrganismo').checked;
+  
+  if (!name || !email) {
+    setStatus('Faltan datos: Nombre/Organismo y Email son obligatorios.', true);
+    return;
+  }
+  
+  const newFirma = { name, deptES, deptEN, email, isOrg };
+  firmas.push(newFirma);
+  localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
+  actualizarDropdown();
+  $('firmaSelect').value = firmas.length - 1;
+  setStatus('Firma guardada.');
+  generar();
+}
+
+function eliminarFirma() {
+  const idx = $('firmaSelect').value;
+  if (idx === '') return;
+  if(confirm('¿Eliminar esta firma del desplegable?')) {
+    firmas.splice(idx, 1);
+    localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
+    actualizarDropdown();
+    if (firmas.length > 0) {
+      $('firmaSelect').value = 0;
+      seleccionarFirma();
+    } else {
+      $('firmaNombre').value = ''; $('firmaDeptoES').value = '';
+      $('firmaDeptoEN').value = ''; $('firmaEmail').value = '';
+      $('firmaEsOrganismo').checked = false;
+      toggleOrganismo();
+    }
+    setStatus('Firma eliminada.');
+  }
+}
+
+/* ================================================================
+   CALENDARIO Y TEXTO
+   ================================================================ */
+function toggleCalendario() {
+  const on = $('incluirCal').checked;
+  $('calFields').style.display = on ? 'block' : 'none';
+  generar();
+}
+
+function textToHtml(text) {
+  if (!text || !text.trim()) return '';
+  const norm = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim();
+  const esc_ = norm.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return esc_.split(/\n\s*\n/).map(p => '<p style="margin:0 0 1em 0;">' + p.replace(/\n/g,'<br>') + '</p>').join('\n');
+}
+
+function cetToUTCCompact(localDT) {
+  if (!localDT) return '';
+  const d = new Date(localDT + ':00+01:00');
+  const p = n => String(n).padStart(2,'0');
+  return d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+'T'+p(d.getUTCHours())+p(d.getUTCMinutes())+'00Z';
+}
+function compactToDashed(c){
+  if(!c) return '';
+  return c.slice(0,4)+'-'+c.slice(4,6)+'-'+c.slice(6,8)+'T'+c.slice(9,11)+':'+c.slice(11,13)+':00.000Z';
+}
+
+function buildICS(title,startUTC,endUTC,desc,loc){
+  const now=new Date(), p=n=>String(n).padStart(2,'0');
+  const dtstamp=now.getUTCFullYear()+p(now.getUTCMonth()+1)+p(now.getUTCDate())+'T'+p(now.getUTCHours())+p(now.getUTCMinutes())+p(now.getUTCSeconds())+'Z';
+  const safe = s => s.replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Agora//Circular//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'BEGIN:VEVENT','UID:'+now.getTime()+'@agoraism.com','DTSTAMP:'+dtstamp,
+    'DTSTART:'+startUTC,'DTEND:'+endUTC,'SUMMARY:'+title,
+    'DESCRIPTION:'+safe(desc),'LOCATION:'+safe(loc),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+}
+
+/* ================================================================
+   CONSTRUIR HTML
+   ================================================================ */
+let lastICS='';
+function buildHTML(){
+  const fechaES=esc($('fechaES').value), fechaEN=esc($('fechaEN').value);
+  const isOrg = $('firmaEsOrganismo').checked;
+  
+  const firmaNombre=esc($('firmaNombre').value);
+  const firmaDeptoES=esc($('firmaDeptoES').value);
+  const firmaDeptoEN=esc($('firmaDeptoEN').value);
+  const firmaEmail=esc($('firmaEmail').value);
+  
+  const textoES=$('textoES').value, textoEN=$('textoEN').value;
+  const bodyES=textToHtml(textoES), bodyEN=textToHtml(textoEN);
+
+  const incluirCal=$('incluirCal').checked;
+  const evTitle=$('evTitle').value.trim();
+  const evLocation=$('evLocation').value.trim();
+  const startC=cetToUTCCompact($('evStart').value);
+  const endC  =cetToUTCCompact($('evEnd').value);
+  const startD=compactToDashed(startC), endD=compactToDashed(endC);
+
+  const calDetails=[
+    textoES,'','Un cordial saludo,','','',
+    isOrg ? firmaNombre : firmaDeptoES+' '+firmaNombre, ' / '+firmaEmail,'','','',
+    '-------------------------------------------','',
+    textoEN,'','Kind regards,','','',
+    isOrg ? firmaNombre : firmaDeptoEN, ' / '+firmaEmail
+  ].join('\n');
+
+  const googleURL = incluirCal ? 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(evTitle)+'&dates='+startC+'%2F'+endC+'&details='+encodeURIComponent(calDetails)+'&location='+encodeURIComponent(evLocation) : '#';
+  const outlookURL = incluirCal ? 'https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject='+encodeURIComponent(evTitle)+'&startdt='+encodeURIComponent(startD)+'&enddt='+encodeURIComponent(endD)+'&body='+encodeURIComponent(calDetails)+'&location='+encodeURIComponent(evLocation) : '#';
+  const yahooURL = incluirCal ? 'https://calendar.yahoo.com/?v=60&title='+encodeURIComponent(evTitle)+'&st='+startC+'&et='+endC+'&desc='+encodeURIComponent(calDetails)+'&in_loc='+encodeURIComponent(evLocation) : '#';
+
+  lastICS = incluirCal ? buildICS(evTitle,startC,endC,calDetails,evLocation) : '';
+  const icsData = 'data:text/calendar;charset=utf-8,'+encodeURIComponent(lastICS);
+  const icsHref = ($('icsURL').value.trim() || icsData);
+
+  const btnStyle='display:inline-block;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:5px;font-size:14px;font-weight:bold;margin:5px;';
+  
+  const calES = incluirCal ? `
+<div style="text-align:center;margin:25px 0;font-family:Arial,Helvetica,sans-serif;">
+  <a href="${googleURL}" target="_blank" style="${btnStyle}background:#4285F4;border:1px solid #4285F4;">Añadir al calendario de Google</a>
+  <a href="${outlookURL}" target="_blank" style="${btnStyle}background:#0078D4;border:1px solid #0078D4;">Añadir al calendario de Outlook</a>
+  <a href="${yahooURL}" target="_blank" style="${btnStyle}background:#6001D2;border:1px solid #6001D2;">Añadir a Yahoo Calendar</a>
+  <a href="${icsHref}" target="_blank" style="${btnStyle}background:#333333;border:1px solid #333333;">Descargar .ics (para calendarios Apple o Outlook)</a>
+</div>` : '';
+  
+  const calEN = incluirCal ? `
+<div style="text-align:center;margin:25px 0;font-family:Arial,Helvetica,sans-serif;">
+  <a href="${googleURL}" target="_blank" style="${btnStyle}background:#4285F4;border:1px solid #4285F4;">Add to Google Calendar</a>
+  <a href="${outlookURL}" target="_blank" style="${btnStyle}background:#0078D4;border:1px solid #0078D4;">Add to Outlook Calendar</a>
+  <a href="${yahooURL}" target="_blank" style="${btnStyle}background:#6001D2;border:1px solid #6001D2;">Add to Yahoo Calendar</a>
+  <a href="${icsHref}" target="_blank" style="${btnStyle}background:#333333;border:1px solid #333333;">Download .ics (for Apple or Outlook Calendars)</a>
+</div>` : '';
+
+  const logo='https://hs-6620985.f.hubspotemail.net/hub/6620985/hubfs/Alexia2022_SpainLogos_(190x52px)_-08.jpg?width=794&upscale=true&name=Alexia2022_SpainLogos_(190x52px)_-08.jpg';
+  const onda='https://hs-6620985.f.hubspotemail.net/hub/6620985/hubfs/OndaCierre_(606x41px).jpg?width=1120&upscale=true&name=OndaCierre_(606x41px).jpg';
+  const glob='https://hs-6620985.f.hubspotemail.net/hub/6620985/hubfs/Logo_Globeducate_Aproudmember_Horizontal_Positivo.png?width=300&upscale=true&name=Logo_Globeducate_Aproudmember_Horizontal_Positivo.png';
+  const txtStyle='font-size:13.5pt;font-family:Arial,sans-serif;color:#23496D;';
+
+  let firmaBlockES = '', firmaBlockEN = '';
+  
+  if (isOrg) {
+    firmaBlockES = `<tr>
+                    <td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${firmaNombre}</b></span><br>
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${firmaEmail}</span>
+                    </td>
+                </tr>`;
+    firmaBlockEN = firmaBlockES;
+  } else {
+    firmaBlockES = `<tr>
+                    <td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${firmaNombre}</b></span><br>
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${firmaDeptoES}</span><br>
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${firmaEmail}</span>
+                    </td>
+                </tr>`;
+    firmaBlockEN = `<tr>
+                    <td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${firmaNombre}</b></span><br>
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${firmaDeptoEN}</span><br>
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${firmaEmail}</span>
+                    </td>
+                </tr>`;
+  }
+
+  return `<table width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;background-color:#ffffff;border-collapse:collapse;">
+  <tr>
+    <td style="font-size:0px;line-height:0px;">&nbsp;</td>
+    <td width="600" align="center" style="width:600px;max-width:600px;vertical-align:top;padding:20px 0;">
+      <table width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;background-color:#ffffff;text-align:left;">
+        <tr><td align="center" style="padding:10px 20px;text-align:center;"><img src="${logo}" alt="Logo Agora" width="397" style="display:inline-block;max-width:100%;border:none;"></td></tr>
+        <tr><td align="center" style="padding:10px 20px;text-align:center;"><img src="${onda}" alt="Onda" width="560" style="display:inline-block;max-width:100%;border:none;"></td></tr>
+        <tr><td style="padding:10px 0;font-size:0px;line-height:0px;">&nbsp;</td></tr>
+
+        <tr><td align="right" style="padding:0 20px 10px;text-align:right;"><span style="${txtStyle}">${fechaES}</span></td></tr>
+        <tr><td align="left" style="padding:0 20px 10px;text-align:left;"><span style="${txtStyle}">Estimadas familias:</span></td></tr>
+        <tr><td align="justify" style="padding:0 20px 20px;text-align:justify;${txtStyle}line-height:1.5;">
+${bodyES}
+${calES}
+Un cordial saludo,<br><br>
+${isOrg ? firmaNombre : firmaDeptoES + ' ' + firmaNombre} / ${firmaEmail}
+        </td></tr>
+        
+        ${firmaBlockES}
+        
+        <tr><td align="center" style="padding:10px 20px;text-align:center;"><img src="${onda}" alt="Onda" width="560" style="display:inline-block;max-width:100%;border:none;"></td></tr>
+        <tr><td style="padding:10px 0;font-size:0px;line-height:0px;">&nbsp;</td></tr>
+
+        <tr><td align="right" style="padding:0 20px 10px;text-align:right;"><span style="${txtStyle}">${fechaEN}</span></td></tr>
+        <tr><td align="left" style="padding:0 20px 10px;text-align:left;"><span style="${txtStyle}">Dear families,</span></td></tr>
+        <tr><td align="justify" style="padding:0 20px 20px;text-align:justify;${txtStyle}line-height:1.5;">
+${bodyEN}
+${calEN}
+Kind regards,<br><br>
+${isOrg ? firmaNombre : firmaDeptoEN}<br><br>
+${firmaNombre} / ${firmaEmail}
+        </td></tr>
+        
+        ${firmaBlockEN}
+        
+        <tr><td align="center" style="padding:10px 20px;text-align:center;"><img src="${onda}" alt="Onda" width="560" style="display:inline-block;max-width:100%;border:none;"></td></tr>
+        <tr><td align="center" style="padding:10px 20px;text-align:center;"><img src="${glob}" alt="Globeducate" width="150" style="display:inline-block;border:none;"></td></tr>
+
+        <tr><td align="center" style="padding:10px 20px;text-align:center;">
+          <table border="0" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto;border-collapse:collapse;"><tr>
+            <td style="padding:0 5px;"><a href="#" target="_blank"><img src="https://hs-6620985.f.hubspotemail.net/hs/hsstatic/TemplateAssets/static-1.262/img/hs_default_template_images/modules/Follow+Me+-+Email/facebook_circle_grey.png" alt="Facebook" width="25" style="display:inline-block;border:0;"></a></td>
+            <td style="padding:0 5px;"><a href="#" target="_blank"><img src="https://hs-6620985.f.hubspotemail.net/hs/hsstatic/TemplateAssets/static-1.262/img/hs_default_template_images/modules/Follow+Me+-+Email/linkedin_circle_grey.png" alt="LinkedIn" width="25" style="display:inline-block;border:0;"></a></td>
+            <td style="padding:0 5px;"><a href="#" target="_blank"><img src="https://hs-6620985.f.hubspotemail.net/hs/hsstatic/TemplateAssets/static-1.262/img/hs_default_template_images/modules/Follow+Me+-+Email/instagram_circle_grey.png" alt="Instagram" width="25" style="display:inline-block;border:0;"></a></td>
+            <td style="padding:0 5px;"><a href="#" target="_blank"><img src="https://hs-6620985.f.hubspotemail.net/hs/hsstatic/TemplateAssets/static-1.262/img/hs_default_template_images/modules/Follow+Me+-+Email/tiktok_circle_grey.png" alt="TikTok" width="25" style="display:inline-block;border:0;"></a></td>
+          </tr></table>
+        </td></tr>
+        <tr><td align="center" style="padding:10px 20px;text-align:center;">
+          <p style="font-size:9pt;font-family:Arial,sans-serif;color:#0D679F;margin:0 0 5px 0;">Agora Madrid International School, C/ Duero, 35, Urb. El Bosque, 28670 Villaviciosa de Odón, (Madrid)</p>
+          <p style="font-size:9pt;font-family:Helvetica,sans-serif;margin:0;">
+            <a href="#" style="color:#00A4BD;text-decoration:none;" target="_blank">Unsubscribe</a>
+            <span style="color:#23496D;">&nbsp;|&nbsp;</span>
+            <a href="#" style="color:#00A4BD;text-decoration:none;" target="_blank">Manage preferences</a>
+          </p>
+        </td></tr>
+      </table>
+    </td>
+    <td style="font-size:0px;line-height:0px;">&nbsp;</td>
+  </tr>
+</table>`;
+}
+
+/* ================================================================
+   ACCIONES
+   ================================================================ */
+let genTimeout;
+function debouncedGenerar() {
+  clearTimeout(genTimeout);
+  genTimeout = setTimeout(generar, 300);
+}
+
+function generar(){
+  try{
+    const html = buildHTML();
+    $('previewFrame').srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:Arial,sans-serif}</style></head><body>'+html+'</body></html>';
+    $('output').value = html;
+    setStatus('Generado.');
+  }catch(e){ setStatus('Error: '+e.message, true); }
+}
+
+async function copiarHTML(){
+  const html = buildHTML();
+  try{
+    await navigator.clipboard.writeText(html);
+    setStatus('HTML copiado.');
+  }catch(e){
+    const ta=document.createElement('textarea'); ta.value=html; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    setStatus('HTML copiado (fallback).');
+  }
+}
+
+async function copiarRichText(){
+  const html = buildHTML();
+  const plain = $('textoES').value + '\n\n---\n\n' + $('textoEN').value;
+  try{
+    await navigator.clipboard.write([ new ClipboardItem({
+      'text/html': new Blob([html], {type:'text/html'}),
+      'text/plain': new Blob([plain], {type:'text/plain'})
+    })]);
+    setStatus('Texto formateado copiado.');
+  }catch(e){
+    const div=document.createElement('div'); div.contentEditable='true'; div.innerHTML=html;
+    div.style.position='absolute'; div.style.left='-9999px'; document.body.appendChild(div);
+    const r=document.createRange(); r.selectNodeContents(div);
+    const s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.execCommand('copy'); s.removeAllRanges(); document.body.removeChild(div);
+    setStatus('Texto formateado copiado (fallback).');
+  }
+}
+
+function descargarICS(){
+  if(!lastICS){ buildHTML(); }
+  const blob=new Blob([lastICS || buildICS('Evento','20260101T000000Z','20260101T010000Z','','')],{type:'text/calendar'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='circular.ics'; a.click();
+  setStatus('Archivo .ics descargado.');
+}
+
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  $('preview').style.display = name==='preview' ? 'block' : 'none';
+  $('source').style.display  = name==='source'  ? 'block' : 'none';
+}
+
+function setStatus(msg,err){ const s=$('status'); s.textContent=msg; s.className='status'+(err?' error':''); }
+
+function cargarEjemplo(){
+  $('textoES').value = `Desde el Departamento de Orientación, queremos compartir con vosotros una iniciativa internacional de Globeducate en la que podrán participar nuestros alumnos de 1.º y 2.º de Bachillerato la próxima semana: Globeducate University Week 2026.
+
+Esta propuesta nace con el objetivo de acercar a los estudiantes al entorno universitario, ofreciéndoles la oportunidad de conocer de primera mano diferentes instituciones internacionales, explorar áreas de conocimiento y descubrir posibles itinerarios académicos para su futuro.
+
+A través de sesiones online impartidas íntegramente en inglés por profesores universitarios y académicos de distintas instituciones, los alumnos podrán experimentar cómo es una clase universitaria real y familiarizarse con sus dinámicas y expectativas.
+
+Cada sesión tendrá una duración de 45 minutos y estará estructurada de la siguiente manera:
+
+· 35 minutos de clase magistral: una sesión académica interactiva impartida por docentes universitarios sobre diferentes disciplinas.
+
+· 10 minutos de presentación y preguntas: una introducción a la universidad participante, sus programas y oportunidades, seguida de un turno de preguntas en directo.
+
+Las primeras sesiones se ofrecerán en dos franjas horarias, a las 11:00h y a las 14:00 h (CET), del 30 de noviembre al 4 de diciembre.
+
+Desde la perspectiva de la orientación académica y profesional, consideramos que esta experiencia puede aportar un gran valor a nuestros estudiantes. La participación es exclusiva para los alumnos de Globeducate.
+
+Esperamos que esta iniciativa contribuya a que nuestros alumnos afronten la transición a la universidad con mayor conocimiento, confianza y una visión más amplia de las oportunidades que tienen a su alcance.`;
+  $('textoEN').value = `From the Guidance Department, we would like to share with you an international Globeducate initiative in which our Year 12 and Year 13 students will be able to participate next week: Globeducate University Week 2026.
+
+This initiative aims to bring students closer to the university environment, offering them the opportunity to gain first-hand experience of different international institutions, explore various fields of knowledge and discover possible academic pathways for their future.
+
+Through online sessions delivered entirely in English by university professors and academics from different institutions, students will be able to experience what a real university lecture is like and become familiar with its dynamics and expectations.
+
+Each session will last 45 minutes and will be structured as follows:
+
+· 35-minute lecture: an interactive academic session delivered by university lecturers covering different disciplines.
+
+· 10-minute presentation and Q&A: an introduction to the participating university, its programmes and opportunities, followed by a live question-and-answer session.
+
+The first sessions will be offered in two time slots, at 11:00 a.m. and 2:00 p.m. (CET), from 30 November to 4 December.
+
+From an academic and career guidance perspective, we believe this experience can be of great value to our students. Participation is exclusive to Globeducate students.
+
+We hope that this initiative will help our students approach the transition to university with greater knowledge, confidence and a broader understanding of the opportunities available to them.`;
+  generar();
+  setStatus('Ejemplo cargado.');
+}
+
+/* ================================================================
+   INICIALIZACIÓN
+   ================================================================ */
+rellenarFechaHoy();
+toggleFechaHoy();
+actualizarDropdown();
+$('firmaSelect').value = 0;
+seleccionarFirma();
+toggleCalendario(); // Para que oculte/muestre al inicio según el estado por defecto
+</script>
+</body>
+</html>

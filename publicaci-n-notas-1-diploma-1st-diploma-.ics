@@ -1,0 +1,25 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//calforge//calforge//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:aa5f938c@calforge
+DTSTAMP:20261203T145614Z
+DTSTART:20261217T160000Z
+DTEND:20261217T160000Z
+SUMMARY:Publicación notas 1º Diploma / 1st Diploma Report Cards
+DESCRIPTION:Estimadas familias de 1ºDiploma\,\n\nAnte todo\, esperamos que
+  se encuentren todos bien de salud.\n\nNos dirigimos a ustedes para comuni
+ carles que los boletines de las notas de la 1ª evaluación de 1º DP\, se
+ rán publicados el próximo jueves 17 a las 17h.\n\nHemos retrasado la fec
+ ha inicialmente prevista\, por motivos de logística interna.\n\nUn cordia
+ l saludo\,\n\nEquipo de mentores de 1ºDP del programa del IB.\n\n--------
+ ------\n\nDear DP1 families\,\n\nFirst of all\, we hope you are all in goo
+ d health.\n\nWe are writing to inform you that the DP1 Term 1 report cards
+  will be published next Thursday\, the 17th\, at 5:00 PM.\n\nWe have postp
+ oned the originally scheduled date due to internal logistical reasons.\n\n
+ Kind regards\,\n\nThe IB DP1 Mentor Team
+LOCATION:Plataforma Alexia / Alexia Platform
+END:VEVENT
+END:VCALENDAR

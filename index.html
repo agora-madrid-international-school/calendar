@@ -33,6 +33,7 @@
   iframe{width:100%;height:700px;border:none}
   .hint{font-size:.8em;color:#888;margin-top:.3em}
   .hidden{display:none !important}
+  .info-box{background:#e1f0fa; border-left:4px solid #0d679f; padding:10px; margin-top:10px; font-size:0.85em; color:#0d679f; border-radius:4px;}
 </style>
 </head>
 <body>
@@ -90,15 +91,18 @@
   
   <div id="calFields">
     <label>Título del evento</label>
-    <input type="text" id="evTitle" value="Globeducate University Week 2026." oninput="debouncedGenerar()">
+    <input type="text" id="evTitle" value="Globeducate University Week 2026" oninput="debouncedGenerar()">
     <div class="row">
       <div><label>Inicio (hora CET)</label><input type="datetime-local" id="evStart" value="2026-11-30T11:00" oninput="debouncedGenerar()"></div>
       <div><label>Fin (hora CET)</label><input type="datetime-local" id="evEnd" value="2026-12-04T14:00" oninput="debouncedGenerar()"></div>
     </div>
     <label>Lugar</label>
     <input type="text" id="evLocation" value="Agora Madrid International School" oninput="debouncedGenerar()">
-    <label>URL externa del .ics <span class="hint">(Pega aquí el enlace de tu GitHub)</span></label>
-    <input type="text" id="icsURL" placeholder="https://agora-madrid-international-school.github.io/calendar/ejemplo.ics" oninput="debouncedGenerar()">
+    
+    <div class="info-box">
+      <strong>Nombre del archivo .ics:</strong> <span id="icsFileNameDisplay">calculando...</span><br>
+      <span style="font-size:0.9em; opacity:0.8;">(Sube el archivo descargado a tu repositorio de GitHub con este nombre exacto).</span>
+    </div>
   </div>
 </fieldset>
 
@@ -131,9 +135,10 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const BASE_URL = "https://agora-madrid-international-school.github.io/calendar/";
 
 /* ================================================================
-   FECHA AUTOMÁTICA
+   UTILIDADES DE TEXTO Y FECHAS
    ================================================================ */
 const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MESES_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -142,10 +147,7 @@ function fechaAuto() {
   const parts = new Intl.DateTimeFormat('es-ES', { timeZone:'Europe/Madrid', day:'numeric', month:'numeric', year:'numeric' }).formatToParts(new Date());
   const v = t => parts.find(p => p.type === t).value;
   const dia = +v('day'), mes = +v('month') - 1, anyo = +v('year');
-  return {
-    es: `${dia} de ${MESES_ES[mes]} de ${anyo}`,
-    en: `${dia} ${MESES_EN[mes]} ${anyo}`
-  };
+  return { es: `${dia} de ${MESES_ES[mes]} de ${anyo}`, en: `${dia} ${MESES_EN[mes]} ${anyo}` };
 }
 
 function rellenarFechaHoy() {
@@ -160,6 +162,17 @@ function toggleFechaHoy() {
   $('fechaEN').readOnly = on;
   if (on) rellenarFechaHoy();
   generar();
+}
+
+// Genera un nombre limpio para el archivo .ics (ej: "Escuela: Límites" -> "escuela-limites")
+function slugify(text) {
+  return text.toString().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // quita acentos
+    .replace(/\s+/g, '-')           // espacios a guiones
+    .replace(/[^\w\-]+/g, '')       // quita caracteres especiales
+    .replace(/\-\-+/g, '-')         // multiples guiones a uno
+    .replace(/^-+/, '')             // quita guion inicial
+    .replace(/-+$/, '');            // quita guion final
 }
 
 /* ================================================================
@@ -305,6 +318,11 @@ function buildHTML(){
   const endC  =cetToUTCCompact($('evEnd').value);
   const startD=compactToDashed(startC), endD=compactToDashed(endC);
 
+  // Generar el nombre del archivo y la URL
+  const icsFileName = slugify(evTitle) + '.ics';
+  $('icsFileNameDisplay').textContent = icsFileName;
+  const icsURL = BASE_URL + icsFileName;
+
   const calDetails=[
     textoES,'','Un cordial saludo,','','',
     isOrg ? firmaNombre : firmaDeptoES+' '+firmaNombre, ' / '+firmaEmail,'','','',
@@ -318,25 +336,30 @@ function buildHTML(){
   const yahooURL = incluirCal ? 'https://calendar.yahoo.com/?v=60&title='+encodeURIComponent(evTitle)+'&st='+startC+'&et='+endC+'&desc='+encodeURIComponent(calDetails)+'&in_loc='+encodeURIComponent(evLocation) : '#';
 
   lastICS = incluirCal ? buildICS(evTitle,startC,endC,calDetails,evLocation) : '';
-  const icsData = 'data:text/calendar;charset=utf-8,'+encodeURIComponent(lastICS);
-  const icsHref = ($('icsURL').value.trim() || icsData);
-
+  
   const btnStyle='display:inline-block;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:5px;font-size:14px;font-weight:bold;margin:5px;';
   
+  // Código HTML exacto para los botones solicitado por el usuario
   const calES = incluirCal ? `
 <div style="text-align:center;margin:25px 0;font-family:Arial,Helvetica,sans-serif;">
-  <a href="${googleURL}" target="_blank" style="${btnStyle}background:#4285F4;border:1px solid #4285F4;">Añadir al calendario de Google</a>
-  <a href="${outlookURL}" target="_blank" style="${btnStyle}background:#0078D4;border:1px solid #0078D4;">Añadir al calendario de Outlook</a>
-  <a href="${yahooURL}" target="_blank" style="${btnStyle}background:#6001D2;border:1px solid #6001D2;">Añadir a Yahoo Calendar</a>
-  <a href="${icsHref}" target="_blank" style="${btnStyle}background:#333333;border:1px solid #333333;">Descargar .ics (para calendarios Apple o Outlook)</a>
+  <a href="${googleURL}" target="_blank" style="${btnStyle}background-color:#4285F4;border:1px solid #4285F4;">Añadir al calendario de Google</a>
+  <a href="${outlookURL}" target="_blank" style="${btnStyle}background-color:#0078D4;border:1px solid #0078D4;">Añadir al calendario de Outlook</a>
+  <a href="${yahooURL}" target="_blank" style="${btnStyle}background-color:#6001D2;border:1px solid #6001D2;">Añadir a Yahoo Calendar</a>
+  <!-- Apple / ICS Download Button -->
+  <a href="${icsURL}" target="_blank" style="display: inline-block; background-color: #333333; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 5px; font-size: 14px; font-weight: bold; margin: 5px; border: 1px solid #333333;">
+    Descargar .ics (para calendarios Apple o Outlook)
+  </a>
 </div>` : '';
   
   const calEN = incluirCal ? `
 <div style="text-align:center;margin:25px 0;font-family:Arial,Helvetica,sans-serif;">
-  <a href="${googleURL}" target="_blank" style="${btnStyle}background:#4285F4;border:1px solid #4285F4;">Add to Google Calendar</a>
-  <a href="${outlookURL}" target="_blank" style="${btnStyle}background:#0078D4;border:1px solid #0078D4;">Add to Outlook Calendar</a>
-  <a href="${yahooURL}" target="_blank" style="${btnStyle}background:#6001D2;border:1px solid #6001D2;">Add to Yahoo Calendar</a>
-  <a href="${icsHref}" target="_blank" style="${btnStyle}background:#333333;border:1px solid #333333;">Download .ics (for Apple or Outlook Calendars)</a>
+  <a href="${googleURL}" target="_blank" style="${btnStyle}background-color:#4285F4;border:1px solid #4285F4;">Add to Google Calendar</a>
+  <a href="${outlookURL}" target="_blank" style="${btnStyle}background-color:#0078D4;border:1px solid #0078D4;">Add to Outlook Calendar</a>
+  <a href="${yahooURL}" target="_blank" style="${btnStyle}background-color:#6001D2;border:1px solid #6001D2;">Add to Yahoo Calendar</a>
+  <!-- Apple / ICS Download Button -->
+  <a href="${icsURL}" target="_blank" style="display: inline-block; background-color: #333333; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 5px; font-size: 14px; font-weight: bold; margin: 5px; border: 1px solid #333333;">
+    Download .ics (for Apple or Outlook Calendars)
+  </a>
 </div>` : '';
 
   const logo='https://hs-6620985.f.hubspotemail.net/hub/6620985/hubfs/Alexia2022_SpainLogos_(190x52px)_-08.jpg?width=794&upscale=true&name=Alexia2022_SpainLogos_(190x52px)_-08.jpg';
@@ -482,11 +505,14 @@ async function copiarRichText(){
 }
 
 function descargarICS(){
+  const evTitle = $('evTitle').value.trim();
+  const icsFileName = slugify(evTitle) + '.ics';
+
   if(!lastICS){ buildHTML(); }
   const blob=new Blob([lastICS || buildICS('Evento','20260101T000000Z','20260101T010000Z','','')],{type:'text/calendar'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='circular.ics'; a.click();
-  setStatus('Archivo .ics descargado.');
+  a.download=icsFileName; a.click(); // Usa el nombre dinámico
+  setStatus('Archivo .ics descargado como: ' + icsFileName);
 }
 
 function showTab(name){
@@ -499,40 +525,17 @@ function showTab(name){
 function setStatus(msg,err){ const s=$('status'); s.textContent=msg; s.className='status'+(err?' error':''); }
 
 function cargarEjemplo(){
-  $('textoES').value = `Desde el Departamento de Orientación, queremos compartir con vosotros una iniciativa internacional de Globeducate en la que podrán participar nuestros alumnos de 1.º y 2.º de Bachillerato la próxima semana: Globeducate University Week 2026.
+  $('evTitle').value = "Escuela de familias: Límites en adolescencia";
+  $('textoES').value = `Estimadas familias,
 
-Esta propuesta nace con el objetivo de acercar a los estudiantes al entorno universitario, ofreciéndoles la oportunidad de conocer de primera mano diferentes instituciones internacionales, explorar áreas de conocimiento y descubrir posibles itinerarios académicos para su futuro.
+El próximo mes celebraremos una nueva sesión de nuestra Escuela de Familias. En esta ocasión, el tema central será "Límites en la adolescencia: cómo acompañar sin enfrentarnos".
 
-A través de sesiones online impartidas íntegramente en inglés por profesores universitarios y académicos de distintas instituciones, los alumnos podrán experimentar cómo es una clase universitaria real y familiarizarse con sus dinámicas y expectativas.
+Esperamos que sea de vuestro interés.`;
+  $('textoEN').value = `Dear families,
 
-Cada sesión tendrá una duración de 45 minutos y estará estructurada de la siguiente manera:
+Next month we will hold a new session of our Family School. This time, the central theme will be "Limits in adolescence: how to support without clashing".
 
-· 35 minutos de clase magistral: una sesión académica interactiva impartida por docentes universitarios sobre diferentes disciplinas.
-
-· 10 minutos de presentación y preguntas: una introducción a la universidad participante, sus programas y oportunidades, seguida de un turno de preguntas en directo.
-
-Las primeras sesiones se ofrecerán en dos franjas horarias, a las 11:00h y a las 14:00 h (CET), del 30 de noviembre al 4 de diciembre.
-
-Desde la perspectiva de la orientación académica y profesional, consideramos que esta experiencia puede aportar un gran valor a nuestros estudiantes. La participación es exclusiva para los alumnos de Globeducate.
-
-Esperamos que esta iniciativa contribuya a que nuestros alumnos afronten la transición a la universidad con mayor conocimiento, confianza y una visión más amplia de las oportunidades que tienen a su alcance.`;
-  $('textoEN').value = `From the Guidance Department, we would like to share with you an international Globeducate initiative in which our Year 12 and Year 13 students will be able to participate next week: Globeducate University Week 2026.
-
-This initiative aims to bring students closer to the university environment, offering them the opportunity to gain first-hand experience of different international institutions, explore various fields of knowledge and discover possible academic pathways for their future.
-
-Through online sessions delivered entirely in English by university professors and academics from different institutions, students will be able to experience what a real university lecture is like and become familiar with its dynamics and expectations.
-
-Each session will last 45 minutes and will be structured as follows:
-
-· 35-minute lecture: an interactive academic session delivered by university lecturers covering different disciplines.
-
-· 10-minute presentation and Q&A: an introduction to the participating university, its programmes and opportunities, followed by a live question-and-answer session.
-
-The first sessions will be offered in two time slots, at 11:00 a.m. and 2:00 p.m. (CET), from 30 November to 4 December.
-
-From an academic and career guidance perspective, we believe this experience can be of great value to our students. Participation is exclusive to Globeducate students.
-
-We hope that this initiative will help our students approach the transition to university with greater knowledge, confidence and a broader understanding of the opportunities available to them.`;
+We hope you find it interesting.`;
   generar();
   setStatus('Ejemplo cargado.');
 }
@@ -545,7 +548,7 @@ toggleFechaHoy();
 actualizarDropdown();
 $('firmaSelect').value = 0;
 seleccionarFirma();
-toggleCalendario(); // Para que oculte/muestre al inicio según el estado por defecto
+toggleCalendario();
 </script>
 </body>
 </html>

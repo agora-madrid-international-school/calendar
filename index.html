@@ -180,8 +180,11 @@
 /* ================================================================
    ⚙️ CONFIGURACIÓN DE FIRMAS POR DEFECTO ⚙️
    ================================================================
-   Estas son las firmas que aparecerán al pulsar "Restaurar de fábrica".
+   Si añades o cambias firmas aquí, sube el número de FIRMAS_VERSION
+   para que la web se actualice automáticamente en todos los equipos.
 */
+const FIRMAS_VERSION = 2; // <--- CAMBIA ESTE NÚMERO SI EDITAS LAS FIRMAS
+
 const defaultFirmas = [
   { name: 'Alfonso González Rueda', deptES: 'Departamento de Orientación', deptEN: 'School Guidance Department', email: 'alfonso.gonzalez@agoraism.com', isOrg: false },
   { name: 'Irene Masa Parralejo', deptES: 'School Nurse', deptEN: 'School Nurse', email: 'irene.masa@agoraism.com', isOrg: false },
@@ -198,9 +201,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const BASE_URL = "https://agora-madrid-international-school.github.io/calendar/";
 
+// LÓGICA DE VERSIONES: Si la versión guardada es distinta, se actualizan las firmas.
 let firmas = JSON.parse(localStorage.getItem('firmasCirculares'));
-if (!firmas || firmas.length === 0) {
+const versionGuardada = localStorage.getItem('firmasVersion');
+
+if (!firmas || firmas.length === 0 || versionGuardada !== FIRMAS_VERSION.toString()) {
   firmas = JSON.parse(JSON.stringify(defaultFirmas)); // Copia profunda
+  localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
+  localStorage.setItem('firmasVersion', FIRMAS_VERSION.toString());
 }
 
 /* ================================================================
@@ -245,7 +253,7 @@ function actualizarDropdown() {
   firmas.forEach((f, i) => {
     let text = '';
     if (f.isOrg) {
-      text = f.deptES || 'Organismo sin nombre'; // Si es organismo, solo mostramos el nombre del organismo
+      text = f.deptES || '(Organismo sin nombre)';
     } else {
       text = `${f.name} ${f.deptES ? '('+f.deptES+')' : ''}`;
     }
@@ -354,6 +362,7 @@ function restaurarFirmasDefecto() {
   if(confirm('Esto borrará las firmas de tu navegador y cargará las que están escritas en el código. ¿Continuar?')) {
     firmas = JSON.parse(JSON.stringify(defaultFirmas));
     localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
+    localStorage.setItem('firmasVersion', FIRMAS_VERSION.toString());
     actualizarDropdown();
     if (firmas.length > 0) { $('firmaSelect').value = 0; seleccionarFirma(); }
     setStatus('Firmas restauradas de fábrica.');

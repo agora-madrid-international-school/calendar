@@ -35,6 +35,7 @@
   .hidden{display:none !important}
   .info-box{background:#e1f0fa; border-left:4px solid #0d679f; padding:10px; margin-top:10px; font-size:0.85em; color:#0d679f; border-radius:4px;}
   .firma-box{border:1px solid #eee; padding:10px; border-radius:5px; margin-bottom:10px; background:#fafafa;}
+  .btn-group{display:flex; gap:5px; flex-wrap:wrap; margin-top:10px;}
 </style>
 </head>
 <body>
@@ -75,17 +76,17 @@
     
     <label style="display:flex;align-items:center;gap:.5em;margin:1em 0;font-size:.95em;color:#0d679f;font-weight:bold;">
       <input type="checkbox" id="firmaEsOrganismo" style="width:auto" onchange="toggleOrganismo()"> 
-      Firmar como organismo (oculta el departamento y deja 2 líneas)
+      Firmar como organismo (oculta el nombre y pone en negrita el departamento)
     </label>
 
     <div class="row">
-      <div><label>Nombre / Organismo</label><input type="text" id="firmaNombre" oninput="debouncedGenerar()"></div>
+      <div id="nombreContainer1"><label>Nombre</label><input type="text" id="firmaNombre" oninput="debouncedGenerar()"></div>
       <div><label>Email</label><input type="text" id="firmaEmail" oninput="debouncedGenerar()"></div>
     </div>
     
-    <div class="row" id="deptoContainer">
-      <div><label>Departamento (ES)</label><input type="text" id="firmaDeptoES" oninput="debouncedGenerar()"></div>
-      <div><label>Department (EN)</label><input type="text" id="firmaDeptoEN" oninput="debouncedGenerar()"></div>
+    <div class="row" id="deptoContainer1">
+      <div><label id="lblDeptoES1">Departamento (ES)</label><input type="text" id="firmaDeptoES" oninput="debouncedGenerar()"></div>
+      <div><label id="lblDeptoEN1">Department (EN)</label><input type="text" id="firmaDeptoEN" oninput="debouncedGenerar()"></div>
     </div>
   </div>
 
@@ -100,21 +101,28 @@
     
     <label style="display:flex;align-items:center;gap:.5em;margin:1em 0;font-size:.95em;color:#0d679f;font-weight:bold;">
       <input type="checkbox" id="firma2EsOrganismo" style="width:auto" onchange="toggleOrganismo2()"> 
-      Firmar como organismo (oculta el departamento)
+      Firmar como organismo (oculta el nombre y pone en negrita el departamento)
     </label>
 
     <div class="row">
-      <div><label>Nombre / Organismo 2</label><input type="text" id="firma2Nombre" oninput="debouncedGenerar()"></div>
+      <div id="nombreContainer2"><label>Nombre</label><input type="text" id="firma2Nombre" oninput="debouncedGenerar()"></div>
       <div><label>Email 2</label><input type="text" id="firma2Email" oninput="debouncedGenerar()"></div>
     </div>
     
     <div class="row" id="depto2Container">
-      <div><label>Departamento (ES)</label><input type="text" id="firma2DeptoES" oninput="debouncedGenerar()"></div>
-      <div><label>Department (EN)</label><input type="text" id="firma2DeptoEN" oninput="debouncedGenerar()"></div>
+      <div><label id="lblDeptoES2">Departamento (ES)</label><input type="text" id="firma2DeptoES" oninput="debouncedGenerar()"></div>
+      <div><label id="lblDeptoEN2">Department (EN)</label><input type="text" id="firma2DeptoEN" oninput="debouncedGenerar()"></div>
     </div>
   </div>
   
-  <button type="button" class="green" onclick="guardarFirma()" style="margin-top:1em; width:100%;">Guardar firma actual en el desplegable</button>
+  <div class="btn-group">
+    <button type="button" class="green" onclick="guardarFirma()">Guardar firma y descargar copia</button>
+    <button type="button" class="secondary" onclick="exportarFirmas()">Descargar copia de seguridad (.json)</button>
+    <label class="secondary" style="display:inline-block; padding:0.6em 1.2em; border-radius:5px; cursor:pointer; margin:0; font-weight:500; font-size:.95em; color:white; margin-right:0.5em; background-color:#6b7c8c;">
+      Importar copia (.json)
+      <input type="file" id="importarFirmasInput" style="display:none" accept=".json" onchange="importarFirmas(event)">
+    </label>
+  </div>
 </fieldset>
 
 <fieldset>
@@ -168,12 +176,35 @@
 </div>
 
 <script>
+/* ================================================================
+   ⚙️ CONFIGURACIÓN DE FIRMAS POR DEFECTO ⚙️
+   ================================================================
+   Estas son las firmas que aparecerán si borras la caché o entras
+   por primera vez. Puedes editarlas o añadir más aquí.
+*/
+const defaultFirmas = [
+  { name: 'Alfonso González Rueda', deptES: 'Departamento de Orientación', deptEN: 'School Guidance Department', email: 'alfonso.gonzalez@agoraism.com', isOrg: false },
+  { name: 'Irene Masa Parralejo', deptES: 'School Nurse', deptEN: 'School Nurse', email: 'irene.masa@agoraism.com', isOrg: false },
+  { name: 'Ana Belén Bustillo Tejido', deptES: 'Directora de Primaria', deptEN: 'Head of Primary School', email: 'anabelen.bustillo@agoraism.com', isOrg: false },
+  { name: 'Paula Flores Gancedo', deptES: 'Directora de Infantil', deptEN: 'Head of Early Years', email: 'paula.flores@agoraism.com', isOrg: false },
+  { name: 'Cristina García Estévez', deptES: 'Secretaria Académica', deptEN: 'Academic Secretary', email: 'secretaria.academica@agoraism.com', isOrg: false },
+  { name: 'Alberto Sánchez', deptES: 'Coordinador de Deportes', deptEN: 'Sports Coordinator', email: 'alberto.sanchez@agoraism.com', isOrg: false },
+  { name: '', deptES: 'Fabordón', deptEN: 'Fabordón', email: 'fabordon@osmum.com', isOrg: true },
+  { name: '', deptES: 'Departamento de Orientación', deptEN: 'School Guidance Department', email: 'orientacion@agoraism.com', isOrg: true }
+];
+/* ================================================================ */
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const BASE_URL = "https://agora-madrid-international-school.github.io/calendar/";
 
+let firmas = JSON.parse(localStorage.getItem('firmasCirculares'));
+if (!firmas || firmas.length === 0) {
+  firmas = JSON.parse(JSON.stringify(defaultFirmas)); // Copia profunda
+}
+
 /* ================================================================
-   UTILIDADES
+   UTILIDADES Y FECHAS
    ================================================================ */
 const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MESES_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -204,24 +235,17 @@ function slugify(text) {
 }
 
 /* ================================================================
-   SISTEMA DE FIRMAS
+   GESTIÓN DE FIRMAS
    ================================================================ */
-const defaultFirmas = [
-  { name: 'Alfonso González Rueda', deptES: 'Departamento de Orientación', deptEN: 'School Guidance Department', email: 'alfonso.gonzalez@agoraism.com', isOrg: false },
-  { name: 'Alberto Sánchez', deptES: 'Coordinador de Deportes', deptEN: 'Sports Coordinator', email: 'alberto.sanchez@agoraism.com', isOrg: false },
-  { name: 'Departamento de Orientación', deptES: '', deptEN: '', email: 'orientacion@agoraism.com', isOrg: true }
-];
-
-let firmas = JSON.parse(localStorage.getItem('firmasCirculares')) || defaultFirmas;
-
 function actualizarDropdown() {
   const sel1 = $('firmaSelect');
   const sel2 = $('firma2Select');
   sel1.innerHTML = ''; sel2.innerHTML = '';
   
   firmas.forEach((f, i) => {
-    const tipo = f.isOrg ? 'Organismo' : f.deptES;
-    const text = `${f.name} ${tipo ? '('+tipo+')' : ''}`;
+    const tipo = f.isOrg ? f.deptES : f.deptES;
+    const nombreMostrar = f.isOrg ? f.deptES : f.name;
+    const text = `${nombreMostrar} ${tipo ? '('+tipo+')' : ''}`;
     
     const opt1 = document.createElement('option'); opt1.value = i; opt1.textContent = text; sel1.appendChild(opt1);
     const opt2 = document.createElement('option'); opt2.value = i; opt2.textContent = text; sel2.appendChild(opt2);
@@ -236,13 +260,17 @@ function toggleSegundaFirma() {
 
 function toggleOrganismo() {
   const isOrg = $('firmaEsOrganismo').checked;
-  $('deptoContainer').classList.toggle('hidden', isOrg);
+  $('nombreContainer1').classList.toggle('hidden', isOrg);
+  $('lblDeptoES1').textContent = isOrg ? 'Organismo (ES)' : 'Departamento (ES)';
+  $('lblDeptoEN1').textContent = isOrg ? 'Organism (EN)' : 'Department (EN)';
   generar();
 }
 
 function toggleOrganismo2() {
   const isOrg = $('firma2EsOrganismo').checked;
-  $('depto2Container').classList.toggle('hidden', isOrg);
+  $('nombreContainer2').classList.toggle('hidden', isOrg);
+  $('lblDeptoES2').textContent = isOrg ? 'Organismo (ES)' : 'Departamento (ES)';
+  $('lblDeptoEN2').textContent = isOrg ? 'Organism (EN)' : 'Department (EN)';
   generar();
 }
 
@@ -250,7 +278,7 @@ function seleccionarFirma() {
   const idx = $('firmaSelect').value;
   if (idx !== '' && firmas[idx]) {
     const f = firmas[idx];
-    $('firmaNombre').value = f.name;
+    $('firmaNombre').value = f.name || '';
     $('firmaDeptoES').value = f.deptES || '';
     $('firmaDeptoEN').value = f.deptEN || '';
     $('firmaEmail').value = f.email;
@@ -263,7 +291,7 @@ function seleccionarFirma2() {
   const idx = $('firma2Select').value;
   if (idx !== '' && firmas[idx]) {
     const f = firmas[idx];
-    $('firma2Nombre').value = f.name;
+    $('firma2Nombre').value = f.name || '';
     $('firma2DeptoES').value = f.deptES || '';
     $('firma2DeptoEN').value = f.deptEN || '';
     $('firma2Email').value = f.email;
@@ -273,8 +301,7 @@ function seleccionarFirma2() {
 }
 
 function guardarFirma() {
-  // Guardamos los datos de la firma principal (o la segunda si la principal está vacía)
-  const useSecond = $('usarSegundaFirma').checked && !$('firmaNombre').value.trim();
+  const useSecond = $('usarSegundaFirma').checked && !$('firmaNombre').value.trim() && !$('firmaDeptoES').value.trim();
   const prefix = useSecond ? 'firma2' : 'firma';
   
   const name = $(prefix+'Nombre').value.trim();
@@ -283,19 +310,28 @@ function guardarFirma() {
   const email = $(prefix+'Email').value.trim();
   const isOrg = $(prefix+'EsOrganismo').checked;
   
-  if (!name || !email) {
-    setStatus('Faltan datos: Nombre/Organismo y Email son obligatorios.', true);
-    return;
+  if (isOrg) {
+    if (!deptES || !email) {
+      setStatus('Faltan datos: Organismo (ES) y Email son obligatorios.', true);
+      return;
+    }
+  } else {
+    if (!name || !email) {
+      setStatus('Faltan datos: Nombre y Email son obligatorios.', true);
+      return;
+    }
   }
   
-  const newFirma = { name, deptES, deptEN, email, isOrg };
+  const newFirma = { name: isOrg ? '' : name, deptES, deptEN, email, isOrg };
   firmas.push(newFirma);
   localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
   actualizarDropdown();
+  
   if (useSecond) { $('firma2Select').value = firmas.length - 1; seleccionarFirma2(); }
   else { $('firmaSelect').value = firmas.length - 1; seleccionarFirma(); }
   
-  setStatus('Firma guardada.');
+  exportarFirmas(); // Descarga automática de la copia de seguridad
+  setStatus('Firma guardada y copia de seguridad descargada.');
   generar();
 }
 
@@ -309,6 +345,39 @@ function eliminarFirma() {
     if (firmas.length > 0) { $('firmaSelect').value = 0; seleccionarFirma(); }
     setStatus('Firma eliminada.');
   }
+}
+
+// EXPORTAR E IMPORTAR (COPIA DE SEGURIDAD)
+function exportarFirmas() {
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(firmas, null, 2));
+  const dlAnchorElem = document.createElement('a');
+  dlAnchorElem.setAttribute("href", dataStr);
+  dlAnchorElem.setAttribute("download", "firmas_agora_backup.json");
+  document.body.appendChild(dlAnchorElem);
+  dlAnchorElem.click();
+  document.body.removeChild(dlAnchorElem);
+}
+
+function importarFirmas(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (Array.isArray(imported)) {
+        firmas = imported;
+        localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
+        actualizarDropdown();
+        if (firmas.length > 0) { $('firmaSelect').value = 0; seleccionarFirma(); }
+        setStatus('Firmas importadas correctamente.');
+      }
+    } catch (err) {
+      setStatus('Error al leer el archivo JSON.', true);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = ''; // Reset input
 }
 
 /* ================================================================
@@ -351,21 +420,24 @@ function buildICS(title,startUTC,endUTC,desc,loc){
 /* ================================================================
    CONSTRUIR HTML
    ================================================================ */
-// Función auxiliar para generar el bloque <tr> de la firma
 function getFirmaHTML(name, deptES, deptEN, email, isOrg, lang) {
-  if (!name) return ''; 
+  if (!name && !deptES && !deptEN) return ''; 
+  
   if (isOrg) {
+    const orgName = lang === 'es' ? deptES : deptEN;
+    if (!orgName) return '';
     return `<tr>
                     <td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
-                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${name}</b></span><br>
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${orgName}</b></span><br>
                         <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${email}</span>
                     </td>
                 </tr>`;
   } else {
+    const dept = lang === 'es' ? deptES : deptEN;
     return `<tr>
                     <td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
                         <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${name}</b></span><br>
-                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${lang === 'es' ? deptES : deptEN}</span><br>
+                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${dept}</span><br>
                         <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${email}</span>
                     </td>
                 </tr>`;
@@ -405,18 +477,19 @@ function buildHTML(){
   $('icsFileNameDisplay').textContent = icsFileName;
   const icsURL = BASE_URL + icsFileName;
 
-  // Calendario: Texto de firmas
-  let sigES1 = (isOrg ? firmaNombre : firmaDeptoES + ' ' + firmaNombre) + ' / ' + firmaEmail;
-  let sigES2 = (usarSegundaFirma && firma2Nombre) ? (isOrg2 ? firma2Nombre : firma2DeptoES + ' ' + firma2Nombre) + ' / ' + firma2Email : '';
-  let sigEN1 = (isOrg ? firmaNombre : firmaDeptoEN + ' ' + firmaNombre) + ' / ' + firmaEmail;
-  let sigEN2 = (usarSegundaFirma && firma2Nombre) ? (isOrg2 ? firma2Nombre : firma2DeptoEN + ' ' + firma2Nombre) + ' / ' + firma2Email : '';
+  // Formatear nombre para los detalles del calendario
+  const sigES1 = isOrg ? firmaDeptoES : (firmaDeptoES + ' ' + firmaNombre).trim();
+  const sigES2 = (usarSegundaFirma && (firma2Nombre || firma2DeptoES)) ? (isOrg2 ? firma2DeptoES : (firma2DeptoES + ' ' + firma2Nombre).trim()) : '';
+  
+  const sigEN1 = isOrg ? firmaDeptoEN : (firmaDeptoEN + ' ' + firmaNombre).trim();
+  const sigEN2 = (usarSegundaFirma && (firma2Nombre || firma2DeptoES)) ? (isOrg2 ? firma2DeptoEN : (firma2DeptoEN + ' ' + firma2Nombre).trim()) : '';
 
   const calDetails=[
     textoES,'','Un cordial saludo,','','',
-    sigES1, sigES2, '','','',
+    sigES1 + ' / ' + firmaEmail, sigES2 ? sigES2 + ' / ' + firma2Email : '', '','','',
     '-------------------------------------------','',
     textoEN,'','Kind regards,','','',
-    sigEN1, sigEN2
+    sigEN1 + ' / ' + firmaEmail, sigEN2 ? sigEN2 + ' / ' + firma2Email : ''
   ].filter(Boolean).join('\n');
 
   const googleURL = incluirCal ? 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(evTitle)+'&dates='+startC+'%2F'+endC+'&details='+encodeURIComponent(calDetails)+'&location='+encodeURIComponent(evLocation) : '#';
@@ -454,7 +527,6 @@ function buildHTML(){
   const glob='https://hs-6620985.f.hubspotemail.net/hub/6620985/hubfs/Logo_Globeducate_Aproudmember_Horizontal_Positivo.png?width=300&upscale=true&name=Logo_Globeducate_Aproudmember_Horizontal_Positivo.png';
   const txtStyle='font-size:13.5pt;font-family:Arial,sans-serif;color:#23496D;';
 
-  // Generar bloques de firma (permite 1 o 2)
   let firmaBlockES = getFirmaHTML(firmaNombre, firmaDeptoES, firmaDeptoEN, firmaEmail, isOrg, 'es');
   let firmaBlockEN = getFirmaHTML(firmaNombre, firmaDeptoES, firmaDeptoEN, firmaEmail, isOrg, 'en');
   
@@ -462,12 +534,6 @@ function buildHTML(){
     firmaBlockES += getFirmaHTML(firma2Nombre, firma2DeptoES, firma2DeptoEN, firma2Email, isOrg2, 'es');
     firmaBlockEN += getFirmaHTML(firma2Nombre, firma2DeptoES, firma2DeptoEN, firma2Email, isOrg2, 'en');
   }
-
-  // Texto del correo para la firma en la parte inferior
-  const firmaTextES = isOrg ? firmaNombre : firmaDeptoES + ' ' + firmaNombre;
-  const firmaText2ES = usarSegundaFirma && firma2Nombre ? (isOrg2 ? firma2Nombre : firma2DeptoES + ' ' + firma2Nombre) : '';
-  const firmaTextEN = isOrg ? firmaNombre : firmaDeptoEN;
-  const firmaText2EN = usarSegundaFirma && firma2Nombre ? (isOrg2 ? firma2Nombre : firma2DeptoEN) : '';
 
   return `<table width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;background-color:#ffffff;border-collapse:collapse;">
   <tr>
@@ -484,8 +550,8 @@ function buildHTML(){
 ${bodyES}
 ${calES}
 Un cordial saludo,<br><br>
-${firmaTextES} / ${firmaEmail}
-${firmaText2ES ? '<br>' + firmaText2ES + ' / ' + firma2Email : ''}
+${sigES1} / ${firmaEmail}
+${sigES2 ? '<br>' + sigES2 + ' / ' + firma2Email : ''}
         </td></tr>
         
         ${firmaBlockES}
@@ -499,9 +565,9 @@ ${firmaText2ES ? '<br>' + firmaText2ES + ' / ' + firma2Email : ''}
 ${bodyEN}
 ${calEN}
 Kind regards,<br><br>
-${firmaTextEN}<br><br>
-${firmaNombre} / ${firmaEmail}
-${firmaText2EN ? '<br>' + firmaText2EN + ' / ' + firma2Email : ''}
+${sigEN1}<br>
+${firmaEmail}
+${sigEN2 ? '<br>' + sigEN2 + '<br>' + firma2Email : ''}
         </td></tr>
         
         ${firmaBlockEN}
@@ -617,20 +683,8 @@ Next month we will hold a new session of our Family School. This time, the centr
 
 We hope you find it interesting.`;
   
-  // Firma 1
-  $('firmaNombre').value = "Alfonso González Rueda";
-  $('firmaDeptoES').value = "Departamento de Orientación";
-  $('firmaDeptoEN').value = "School Guidance Department";
-  $('firmaEmail').value = "alfonso.gonzalez@agoraism.com";
-  
-  // Firma 2
-  $('firma2Nombre').value = "Alberto Sánchez";
-  $('firma2DeptoES').value = "Coordinador de Deportes";
-  $('firma2DeptoEN').value = "Sports Coordinator";
-  $('firma2Email').value = "alberto.sanchez@agoraism.com";
-  
   generar();
-  setStatus('Ejemplo con doble firma cargado.');
+  setStatus('Ejemplo cargado.');
 }
 
 /* ================================================================
@@ -639,6 +693,11 @@ We hope you find it interesting.`;
 rellenarFechaHoy();
 toggleFechaHoy();
 actualizarDropdown();
-$('firmaSelect').value = 0;
-seleccionarFirma();
+if (firmas.length > 0) {
+  $('firmaSelect').value = 0;
+  seleccionarFirma();
+}
 toggleCalendario();
+</script>
+</body>
+</html>

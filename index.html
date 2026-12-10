@@ -116,12 +116,13 @@
   </div>
   
   <div class="btn-group">
-    <button type="button" class="green" onclick="guardarFirma()">Guardar firma y descargar copia</button>
-    <button type="button" class="secondary" onclick="exportarFirmas()">Descargar copia de seguridad (.json)</button>
+    <button type="button" class="green" onclick="guardarFirma()">Guardar firma actual</button>
+    <button type="button" class="secondary" onclick="exportarFirmas()">Descargar copia (.json)</button>
     <label class="secondary" style="display:inline-block; padding:0.6em 1.2em; border-radius:5px; cursor:pointer; margin:0; font-weight:500; font-size:.95em; color:white; margin-right:0.5em; background-color:#6b7c8c;">
       Importar copia (.json)
       <input type="file" id="importarFirmasInput" style="display:none" accept=".json" onchange="importarFirmas(event)">
     </label>
+    <button type="button" class="danger" onclick="restaurarFirmasDefecto()">Restaurar de fábrica</button>
   </div>
 </fieldset>
 
@@ -179,8 +180,7 @@
 /* ================================================================
    ⚙️ CONFIGURACIÓN DE FIRMAS POR DEFECTO ⚙️
    ================================================================
-   Estas son las firmas que aparecerán si borras la caché o entras
-   por primera vez. Puedes editarlas o añadir más aquí.
+   Estas son las firmas que aparecerán al pulsar "Restaurar de fábrica".
 */
 const defaultFirmas = [
   { name: 'Alfonso González Rueda', deptES: 'Departamento de Orientación', deptEN: 'School Guidance Department', email: 'alfonso.gonzalez@agoraism.com', isOrg: false },
@@ -243,9 +243,12 @@ function actualizarDropdown() {
   sel1.innerHTML = ''; sel2.innerHTML = '';
   
   firmas.forEach((f, i) => {
-    const tipo = f.isOrg ? f.deptES : f.deptES;
-    const nombreMostrar = f.isOrg ? f.deptES : f.name;
-    const text = `${nombreMostrar} ${tipo ? '('+tipo+')' : ''}`;
+    let text = '';
+    if (f.isOrg) {
+      text = f.deptES || 'Organismo sin nombre'; // Si es organismo, solo mostramos el nombre del organismo
+    } else {
+      text = `${f.name} ${f.deptES ? '('+f.deptES+')' : ''}`;
+    }
     
     const opt1 = document.createElement('option'); opt1.value = i; opt1.textContent = text; sel1.appendChild(opt1);
     const opt2 = document.createElement('option'); opt2.value = i; opt2.textContent = text; sel2.appendChild(opt2);
@@ -344,6 +347,16 @@ function eliminarFirma() {
     actualizarDropdown();
     if (firmas.length > 0) { $('firmaSelect').value = 0; seleccionarFirma(); }
     setStatus('Firma eliminada.');
+  }
+}
+
+function restaurarFirmasDefecto() {
+  if(confirm('Esto borrará las firmas de tu navegador y cargará las que están escritas en el código. ¿Continuar?')) {
+    firmas = JSON.parse(JSON.stringify(defaultFirmas));
+    localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
+    actualizarDropdown();
+    if (firmas.length > 0) { $('firmaSelect').value = 0; seleccionarFirma(); }
+    setStatus('Firmas restauradas de fábrica.');
   }
 }
 

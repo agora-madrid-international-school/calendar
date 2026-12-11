@@ -11,10 +11,22 @@
   fieldset{border:1px solid #d0d8e0;border-radius:8px;margin-bottom:1em;padding:1em 1.2em;background:#fff}
   legend{font-weight:600;color:#0d679f;padding:0 .5em}
   label{display:block;margin:.6em 0 .2em;font-size:.85em;font-weight:500;color:#444}
-  input[type=text],input[type=datetime-local],select,textarea{width:100%;padding:.5em .6em;border:1px solid #c8d0d8;border-radius:4px;font-family:inherit;font-size:.95em;background:#fff}
-  input:focus,select:focus,textarea:focus{outline:none;border-color:#0d679f;box-shadow:0 0 0 2px rgba(13,103,159,.15)}
+  input[type=text],input[type=datetime-local],select{width:100%;padding:.5em .6em;border:1px solid #c8d0d8;border-radius:4px;font-family:inherit;font-size:.95em;background:#fff}
+  
+  /* Estilos para el nuevo editor de texto enriquecido */
+  .editor {
+    width: 100%; min-height: 14em; padding: .5em .6em; border: 1px solid #c8d0d8; border-radius: 4px; background: #fff; 
+    overflow-y: auto; outline: none; font-family: inherit; font-size: .95em; line-height: 1.4; color: #333;
+    white-space: pre-wrap; /* Mantiene los espacios y saltos */
+  }
+  .editor:empty:before { content: attr(placeholder); color: #999; pointer-events: none; display: block; }
+  .editor:focus { border-color: #0d679f; box-shadow: 0 0 0 2px rgba(13,103,159,.15); }
+  .editor p, .editor div { margin: 0 0 1em 0; line-height: 1.5; }
+  .editor ul, .editor ol { margin: 0 0 1em 0; padding-left: 20px; }
+  .editor li { margin-bottom: 0.3em; }
+
+  input:focus,select:focus{outline:none;border-color:#0d679f;box-shadow:0 0 0 2px rgba(13,103,159,.15)}
   input[readonly]{background:#f5f7f9;color:#555;cursor:not-allowed}
-  textarea{min-height:14em;resize:vertical;font-family:"SF Mono",Consolas,monospace;font-size:.85em;line-height:1.4}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:1em}
   .flex-row{display:flex;gap:1em;align-items:flex-end;margin-bottom:1em}
   button{background:#0d679f;color:#fff;border:none;padding:.6em 1.2em;border-radius:5px;cursor:pointer;font-size:.95em;font-weight:500;margin-right:.5em;transition:background .15s}
@@ -152,10 +164,11 @@
 
 <fieldset>
   <legend>Texto del mensaje</legend>
-  <label>Texto en español <span class="hint">(pega desde Outlook/Word; se conservan los saltos)</span></label>
-  <textarea id="textoES" placeholder="Pega aquí el texto en español..." oninput="debouncedGenerar()"></textarea>
-  <label>Texto en inglés</label>
-  <textarea id="textoEN" placeholder="Paste the English text here..." oninput="debouncedGenerar()"></textarea>
+  <label>Texto en español <span class="hint">(Acepta negritas y viñetas de Word)</span></label>
+  <div id="textoES" class="editor" contenteditable="true" placeholder="Pega aquí el texto en español..." oninput="debouncedGenerar()"></div>
+  
+  <label style="margin-top:1em">Texto en inglés</label>
+  <div id="textoEN" class="editor" contenteditable="true" placeholder="Paste the English text here..." oninput="debouncedGenerar()"></div>
 </fieldset>
 
 <div class="toolbar">
@@ -179,11 +192,8 @@
 <script>
 /* ================================================================
    ⚙️ CONFIGURACIÓN DE FIRMAS POR DEFECTO ⚙️
-   ================================================================
-   Si añades o cambias firmas aquí, sube el número de FIRMAS_VERSION
-   para que la web se actualice automáticamente en todos los equipos.
-*/
-const FIRMAS_VERSION = 2; // <--- CAMBIA ESTE NÚMERO SI EDITAS LAS FIRMAS
+   ================================================================ */
+const FIRMAS_VERSION = 2; // Sube este número si editas las firmas de abajo
 
 const defaultFirmas = [
   { name: 'Alfonso González Rueda', deptES: 'Departamento de Orientación', deptEN: 'School Guidance Department', email: 'alfonso.gonzalez@agoraism.com', isOrg: false },
@@ -201,14 +211,104 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const BASE_URL = "https://agora-madrid-international-school.github.io/calendar/";
 
-// LÓGICA DE VERSIONES: Si la versión guardada es distinta, se actualizan las firmas.
 let firmas = JSON.parse(localStorage.getItem('firmasCirculares'));
 const versionGuardada = localStorage.getItem('firmasVersion');
 
 if (!firmas || firmas.length === 0 || versionGuardada !== FIRMAS_VERSION.toString()) {
-  firmas = JSON.parse(JSON.stringify(defaultFirmas)); // Copia profunda
+  firmas = JSON.parse(JSON.stringify(defaultFirmas));
   localStorage.setItem('firmasCirculares', JSON.stringify(firmas));
   localStorage.setItem('firmasVersion', FIRMAS_VERSION.toString());
+}
+
+/* ================================================================
+   LIMPIADOR DE HTML (Para pegar desde Word manteniendo negritas y viñetas)
+   ================================================================ */
+function cleanNode(node) {
+  if (node.nodeType === 3) return node; // Texto normal
+  if (node.nodeType !== 1) return null; // Ignorar comentarios, etc.
+
+  const tag = node.tagName.toLowerCase();
+  if (['o:p','style','script','meta','link'].includes(tag)) return null;
+
+  // Convertir estilos de negrita de Word a etiquetas <b>
+  if (tag === 'span') {
+    const style = (node.getAttribute('style') || '').toLowerCase();
+    if (style.includes('font-weight: bold') || style.includes('font-weight:bold') || style.includes('font-weight: 700') || style.includes('font-weight:700')) {
+      const b = document.createElement('b');
+      Array.from(node.childNodes).forEach(child => { const c = cleanNode(child); if (c) b.appendChild(c); });
+      return b;
+    }
+  }
+
+  const allowedTags = ['p', 'div', 'b', 'strong', 'i', 'em', 'u', 'ul', 'ol', 'li', 'br', 'a'];
+  
+  if (!allowedTags.includes(tag)) {
+    // Si la etiqueta no está permitida (ej. font, span normal), la ignoramos y dejamos su contenido
+    const fragment = document.createDocumentFragment();
+    Array.from(node.childNodes).forEach(child => { const c = cleanNode(child); if (c) fragment.appendChild(c); });
+    return fragment;
+  }
+
+  // Normalizar <div> a <p>
+  const cleanElem = document.createElement(tag === 'div' ? 'p' : tag);
+  
+  if (tag === 'a') {
+    const href = node.getAttribute('href');
+    if (href && !href.startsWith('javascript:')) {
+      cleanElem.setAttribute('href', href);
+      cleanElem.setAttribute('target', '_blank');
+      cleanElem.style.color = '#00A4BD';
+    }
+  }
+
+  // Dar formato al bloque
+  if (tag === 'p' || tag === 'div') {
+    cleanElem.style.margin = '0 0 1em 0';
+    cleanElem.style.lineHeight = '1.5';
+  }
+  if (tag === 'ul' || tag === 'ol') {
+    cleanElem.style.margin = '0 0 1em 0';
+    cleanElem.style.paddingLeft = '20px';
+  }
+  if (tag === 'li') {
+    cleanElem.style.marginBottom = '0.3em';
+  }
+
+  Array.from(node.childNodes).forEach(child => {
+    const cleaned = cleanNode(child);
+    if (cleaned) cleanElem.appendChild(cleaned);
+  });
+
+  return cleanElem;
+}
+
+function handlePaste(e) {
+  e.preventDefault();
+  const html = e.clipboardData.getData('text/html');
+  const text = e.clipboardData.getData('text/plain');
+  
+  if (html) {
+    // Si viene de Word, limpiamos el HTML
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    const fragment = document.createDocumentFragment();
+    Array.from(doc.body.childNodes).forEach(child => {
+      const cleaned = cleanNode(child);
+      if (cleaned) fragment.appendChild(cleaned);
+    });
+    
+    const sel = window.getSelection();
+    if (sel.rangeCount) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(fragment);
+      range.collapse(false);
+    }
+  } else {
+    // Si es texto plano normal, lo insertamos
+    document.execCommand('insertText', false, text);
+  }
+  debouncedGenerar();
 }
 
 /* ================================================================
@@ -322,15 +422,9 @@ function guardarFirma() {
   const isOrg = $(prefix+'EsOrganismo').checked;
   
   if (isOrg) {
-    if (!deptES || !email) {
-      setStatus('Faltan datos: Organismo (ES) y Email son obligatorios.', true);
-      return;
-    }
+    if (!deptES || !email) { setStatus('Faltan datos: Organismo (ES) y Email son obligatorios.', true); return; }
   } else {
-    if (!name || !email) {
-      setStatus('Faltan datos: Nombre y Email son obligatorios.', true);
-      return;
-    }
+    if (!name || !email) { setStatus('Faltan datos: Nombre y Email son obligatorios.', true); return; }
   }
   
   const newFirma = { name: isOrg ? '' : name, deptES, deptEN, email, isOrg };
@@ -341,8 +435,8 @@ function guardarFirma() {
   if (useSecond) { $('firma2Select').value = firmas.length - 1; seleccionarFirma2(); }
   else { $('firmaSelect').value = firmas.length - 1; seleccionarFirma(); }
   
-  exportarFirmas(); // Descarga automática de la copia de seguridad
-  setStatus('Firma guardada y copia de seguridad descargada.');
+  exportarFirmas();
+  setStatus('Firma guardada y copia descargada.');
   generar();
 }
 
@@ -369,7 +463,6 @@ function restaurarFirmasDefecto() {
   }
 }
 
-// EXPORTAR E IMPORTAR (COPIA DE SEGURIDAD)
 function exportarFirmas() {
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(firmas, null, 2));
   const dlAnchorElem = document.createElement('a');
@@ -394,12 +487,10 @@ function importarFirmas(event) {
         if (firmas.length > 0) { $('firmaSelect').value = 0; seleccionarFirma(); }
         setStatus('Firmas importadas correctamente.');
       }
-    } catch (err) {
-      setStatus('Error al leer el archivo JSON.', true);
-    }
+    } catch (err) { setStatus('Error al leer el archivo JSON.', true); }
   };
   reader.readAsText(file);
-  event.target.value = ''; // Reset input
+  event.target.value = '';
 }
 
 /* ================================================================
@@ -409,13 +500,6 @@ function toggleCalendario() {
   const on = $('incluirCal').checked;
   $('calFields').style.display = on ? 'block' : 'none';
   generar();
-}
-
-function textToHtml(text) {
-  if (!text || !text.trim()) return '';
-  const norm = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim();
-  const esc_ = norm.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  return esc_.split(/\n\s*\n/).map(p => '<p style="margin:0 0 1em 0;">' + p.replace(/\n/g,'<br>') + '</p>').join('\n');
 }
 
 function cetToUTCCompact(localDT) {
@@ -440,29 +524,24 @@ function buildICS(title,startUTC,endUTC,desc,loc){
 }
 
 /* ================================================================
-   CONSTRUIR HTML
+   CONSTRUIR HTML FINAL
    ================================================================ */
 function getFirmaHTML(name, deptES, deptEN, email, isOrg, lang) {
   if (!name && !deptES && !deptEN) return ''; 
-  
   if (isOrg) {
     const orgName = lang === 'es' ? deptES : deptEN;
     if (!orgName) return '';
-    return `<tr>
-                    <td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
-                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${orgName}</b></span><br>
-                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${email}</span>
-                    </td>
-                </tr>`;
+    return `<tr><td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
+        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${orgName}</b></span><br>
+        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${email}</span>
+    </td></tr>`;
   } else {
     const dept = lang === 'es' ? deptES : deptEN;
-    return `<tr>
-                    <td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
-                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${name}</b></span><br>
-                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${dept}</span><br>
-                        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${email}</span>
-                    </td>
-                </tr>`;
+    return `<tr><td align="left" style="padding: 0 20px 20px; text-align: left; line-height: 1.3;">
+        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;"><b>${name}</b></span><br>
+        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${dept}</span><br>
+        <span style="font-size: 18px; font-family: Arial, sans-serif; color: #0d679f;">${email}</span>
+    </td></tr>`;
   }
 }
 
@@ -471,22 +550,24 @@ function buildHTML(){
   const fechaES=esc($('fechaES').value), fechaEN=esc($('fechaEN').value);
   const usarSegundaFirma = $('usarSegundaFirma').checked;
   
-  // Firma 1
+  // Firmas
   const isOrg = $('firmaEsOrganismo').checked;
   const firmaNombre=esc($('firmaNombre').value);
   const firmaDeptoES=esc($('firmaDeptoES').value);
   const firmaDeptoEN=esc($('firmaDeptoEN').value);
   const firmaEmail=esc($('firmaEmail').value);
 
-  // Firma 2
   const isOrg2 = $('firma2EsOrganismo').checked;
   const firma2Nombre=esc($('firma2Nombre').value);
   const firma2DeptoES=esc($('firma2DeptoES').value);
   const firma2DeptoEN=esc($('firma2DeptoEN').value);
   const firma2Email=esc($('firma2Email').value);
   
-  const textoES=$('textoES').value, textoEN=$('textoEN').value;
-  const bodyES=textToHtml(textoES), bodyEN=textToHtml(textoEN);
+  // Textos (HTML enriquecido y texto plano para .ics)
+  const bodyES = $('textoES').innerHTML;
+  const bodyEN = $('textoEN').innerHTML;
+  const plainES = $('textoES').innerText;
+  const plainEN = $('textoEN').innerText;
 
   const incluirCal=$('incluirCal').checked;
   const evTitle=$('evTitle').value.trim();
@@ -499,18 +580,16 @@ function buildHTML(){
   $('icsFileNameDisplay').textContent = icsFileName;
   const icsURL = BASE_URL + icsFileName;
 
-  // Formatear nombre para los detalles del calendario
   const sigES1 = isOrg ? firmaDeptoES : (firmaDeptoES + ' ' + firmaNombre).trim();
   const sigES2 = (usarSegundaFirma && (firma2Nombre || firma2DeptoES)) ? (isOrg2 ? firma2DeptoES : (firma2DeptoES + ' ' + firma2Nombre).trim()) : '';
-  
   const sigEN1 = isOrg ? firmaDeptoEN : (firmaDeptoEN + ' ' + firmaNombre).trim();
   const sigEN2 = (usarSegundaFirma && (firma2Nombre || firma2DeptoES)) ? (isOrg2 ? firma2DeptoEN : (firma2DeptoEN + ' ' + firma2Nombre).trim()) : '';
 
   const calDetails=[
-    textoES,'','Un cordial saludo,','','',
+    plainES,'','Un cordial saludo,','','',
     sigES1 + ' / ' + firmaEmail, sigES2 ? sigES2 + ' / ' + firma2Email : '', '','','',
     '-------------------------------------------','',
-    textoEN,'','Kind regards,','','',
+    plainEN,'','Kind regards,','','',
     sigEN1 + ' / ' + firmaEmail, sigEN2 ? sigEN2 + ' / ' + firma2Email : ''
   ].filter(Boolean).join('\n');
 
@@ -527,10 +606,7 @@ function buildHTML(){
   <a href="${googleURL}" target="_blank" style="${btnStyle}background-color:#4285F4;border:1px solid #4285F4;">Añadir al calendario de Google</a>
   <a href="${outlookURL}" target="_blank" style="${btnStyle}background-color:#0078D4;border:1px solid #0078D4;">Añadir al calendario de Outlook</a>
   <a href="${yahooURL}" target="_blank" style="${btnStyle}background-color:#6001D2;border:1px solid #6001D2;">Añadir a Yahoo Calendar</a>
-  <!-- Apple / ICS Download Button -->
-  <a href="${icsURL}" target="_blank" style="display: inline-block; background-color: #333333; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 5px; font-size: 14px; font-weight: bold; margin: 5px; border: 1px solid #333333;">
-    Descargar .ics (para calendarios Apple o Outlook)
-  </a>
+  <a href="${icsURL}" target="_blank" style="display: inline-block; background-color: #333333; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 5px; font-size: 14px; font-weight: bold; margin: 5px; border: 1px solid #333333;">Descargar .ics (para Apple o Outlook)</a>
 </div>` : '';
   
   const calEN = incluirCal ? `
@@ -538,10 +614,7 @@ function buildHTML(){
   <a href="${googleURL}" target="_blank" style="${btnStyle}background-color:#4285F4;border:1px solid #4285F4;">Add to Google Calendar</a>
   <a href="${outlookURL}" target="_blank" style="${btnStyle}background-color:#0078D4;border:1px solid #0078D4;">Add to Outlook Calendar</a>
   <a href="${yahooURL}" target="_blank" style="${btnStyle}background-color:#6001D2;border:1px solid #6001D2;">Add to Yahoo Calendar</a>
-  <!-- Apple / ICS Download Button -->
-  <a href="${icsURL}" target="_blank" style="display: inline-block; background-color: #333333; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 5px; font-size: 14px; font-weight: bold; margin: 5px; border: 1px solid #333333;">
-    Download .ics (for Apple or Outlook Calendars)
-  </a>
+  <a href="${icsURL}" target="_blank" style="display: inline-block; background-color: #333333; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 5px; font-size: 14px; font-weight: bold; margin: 5px; border: 1px solid #333333;">Download .ics (for Apple or Outlook)</a>
 </div>` : '';
 
   const logo='https://hs-6620985.f.hubspotemail.net/hub/6620985/hubfs/Alexia2022_SpainLogos_(190x52px)_-08.jpg?width=794&upscale=true&name=Alexia2022_SpainLogos_(190x52px)_-08.jpg';
@@ -647,7 +720,7 @@ async function copiarHTML(){
 
 async function copiarRichText(){
   const html = buildHTML();
-  const plain = $('textoES').value + '\n\n---\n\n' + $('textoEN').value;
+  const plain = $('textoES').innerText + '\n\n---\n\n' + $('textoEN').innerText;
   try{
     await navigator.clipboard.write([ new ClipboardItem({
       'text/html': new Blob([html], {type:'text/html'}),
@@ -689,16 +762,8 @@ function cargarEjemplo(){
   toggleSegundaFirma();
   
   $('evTitle').value = "Escuela de familias: Límites en adolescencia";
-  $('textoES').value = `Estimadas familias,
-
-El próximo mes celebraremos una nueva sesión de nuestra Escuela de Familias. En esta ocasión, el tema central será "Límites en la adolescencia: cómo acompañar sin enfrentarnos".
-
-Esperamos que sea de vuestro interés.`;
-  $('textoEN').value = `Dear families,
-
-Next month we will hold a new session of our Family School. This time, the central theme will be "Limits in adolescence: how to support without clashing".
-
-We hope you find it interesting.`;
+  $('textoES').innerHTML = `<p>Estimadas familias,</p><p>El próximo mes celebraremos una nueva sesión de nuestra Escuela de Familias. En esta ocasión, el tema central será <b>"Límites en la adolescencia: cómo acompañar sin enfrentarnos"</b>.</p><p>Algunos de los puntos que trataremos:</p><ul><li>La importancia de los límites</li><li>Cómo gestionar los conflictos</li><li>Herramientas de comunicación</li></ul><p>Esperamos que sea de vuestro interés.</p>`;
+  $('textoEN').innerHTML = `<p>Dear families,</p><p>Next month we will hold a new session of our Family School. This time, the central theme will be <b>"Limits in adolescence: how to support without clashing"</b>.</p><p>Some of the points we will discuss:</p><ul><li>The importance of limits</li><li>How to manage conflicts</li><li>Communication tools</li></ul><p>We hope you find it interesting.</p>`;
   
   generar();
   setStatus('Ejemplo cargado.');
@@ -707,6 +772,10 @@ We hope you find it interesting.`;
 /* ================================================================
    INICIALIZACIÓN
    ================================================================ */
+// Conectar el evento de pegado (paste) para que limpie el HTML de Word
+$('textoES').addEventListener('paste', handlePaste);
+$('textoEN').addEventListener('paste', handlePaste);
+
 rellenarFechaHoy();
 toggleFechaHoy();
 actualizarDropdown();

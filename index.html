@@ -31,7 +31,7 @@
   .editor table { border-collapse: collapse; width: 100%; margin: 1em 0; }
   .editor td, .editor th { border: 1px solid #c8d0d8; padding: 6px 10px; vertical-align: top; font-family: Arial, Helvetica, sans-serif; font-size: 13.5pt; color: #23496D; }
   .editor th { background: #f0f4f8; font-weight: bold; }
-  .editor a { color: #00A4BD; }
+  .editor a { color: #00A4BD; text-decoration: underline; }
 
   input:focus,select:focus{outline:none;border-color:#0d679f;box-shadow:0 0 0 2px rgba(13,103,159,.15)}
   input[readonly]{background:#f5f7f9;color:#555;cursor:not-allowed}
@@ -172,7 +172,7 @@
 
 <fieldset>
   <legend>Texto del mensaje</legend>
-  <label>Texto en español <span class="hint">(Acepta negritas, viñetas, tablas y enlaces de Word)</span></label>
+  <label>Texto en español <span class="hint">(Acepta negritas, cursivas, viñetas, tablas y enlaces de Word)</span></label>
   <div id="textoES" class="editor" contenteditable="true" placeholder="Pega aquí el texto en español..." oninput="debouncedGenerar()"></div>
   
   <label style="margin-top:1em">Texto en inglés</label>
@@ -230,8 +230,9 @@ if (!firmas || firmas.length === 0 || versionGuardada !== FIRMAS_VERSION.toStrin
 
 /* ================================================================
    LIMPIADOR AVANZADO DE HTML (Word / Outlook / Web)
-   Conserva: párrafos, listas, tablas, negritas, itálicas, subrayado y enlaces.
-   Elimina: fuentes, tamaños, colores, fondos y estilos mso-*.
+   Conserva: párrafos, listas, tablas, negritas, cursivas, subrayado,
+             enlaces y alineación.
+   Elimina: fuentes, tamaños, colores de texto/fondo y estilos mso-*.
    ================================================================ */
 const BODY_FONT_STYLE = 'font-family:Arial,sans-serif;font-size:13.5pt;color:#23496D;';
 const P_STYLE = 'margin:0 0 1em 0;line-height:1.5;' + BODY_FONT_STYLE;
@@ -266,8 +267,8 @@ function isBoldElement(node, cs) {
     if (weight === 'normal' || weight === '400') return false;
     return true;
   }
-  if (weight === 'bold' || parseInt(weight, 10) >= 600) return true;
-  if (/\bfont-weight\s*:\s*(bold|[6-9]00)\b/i.test(style)) return true;
+  if (weight === 'bold' || weight === 'bolder' || parseInt(weight, 10) >= 600) return true;
+  if (/\bfont-weight\s*:\s*(bold|bolder|[6-9]00)\b/i.test(style)) return true;
   if (/\bmso-bidi-font-weight\s*:\s*bold\b/i.test(style)) return true;
   return false;
 }
@@ -294,7 +295,7 @@ function isUnderlineElement(node, cs) {
     const td = cs.textDecorationLine || cs.textDecoration || '';
     if (td.includes('underline')) return true;
   }
-  if (/text-decoration\s*:[^;]*underline/i.test(style)) return true;
+  if (/text-decoration(?:-line)?\s*:[^;]*underline/i.test(style)) return true;
   return false;
 }
 
@@ -363,11 +364,21 @@ function isIgnoreListSpan(node) {
   return /mso-list\s*:\s*ignore/i.test(style) || /mso-list\s*:\s*ignore/i.test(cls) || /ignore/i.test(cls);
 }
 
+function getBlockAlign(node, cs) {
+  const alignFromCs = cs ? (cs.textAlign || '').toLowerCase() : '';
+  const alignAttr = (node.getAttribute('align') || '').toLowerCase();
+  const style = (node.getAttribute('style') || '');
+  const m = style.match(/text-align\s*:\s*(center|right|left|justify)/i);
+  const styleAlign = m ? m[1].toLowerCase() : '';
+  if (alignFromCs === 'center' || alignFromCs === 'right') return alignFromCs;
+  if (alignAttr === 'center' || alignAttr === 'right') return alignAttr;
+  if (styleAlign === 'center' || styleAlign === 'right') return styleAlign;
+  return '';
+}
+
 function processTable(tableNode, win) {
   const table = document.createElement('table');
   table.style.cssText = TABLE_STYLE;
-
-  const freshState = { bold: false, italic: false, underline: false, linkHref: null };
 
   function appendRowsFrom(node) {
     Array.from(node.childNodes).forEach(child => {
@@ -387,7 +398,6 @@ function processTable(tableNode, win) {
         });
         if (tr.childNodes.length) table.appendChild(tr);
       } else if (tag === 'td' || tag === 'th') {
-        // celda suelta sin tr
         const tr = document.createElement('tr');
         const [cell] = processCell(child, win, tag);
         if (cell) {
@@ -412,18 +422,13 @@ function processCell(cellNode, win, tag) {
   });
 
   const cs = safeGetComputedStyle(cellNode, win);
-  if (cs) {
-    const align = cs.textAlign;
-    if (align === 'center' || align === 'right') {
-      cell.style.textAlign = align;
-    }
-  }
+  const align = getBlockAlign(cellNode, cs);
+  if (align) cell.style.textAlign = align;
 
   const baseState = { bold: false, italic: false, underline: false, linkHref: null };
   const newState = updateState(cellNode, tag, cs, baseState);
   const children = processContainerChildren(cellNode, win, 'cell', newState);
 
-  // Ajustar márgenes de párrafos dentro de celda
   const pChildren = children.filter(c => c.nodeType === 1 && c.tagName.toLowerCase() === 'p');
   pChildren.forEach((p, idx) => {
     p.style.margin = (pChildren.length === 1) ? '0' : (idx === pChildren.length - 1 ? '0' : '0 0 0.4em 0');
@@ -447,7 +452,7 @@ function processBlockElement(node, win, tag, state, context) {
       } else if (item.nodeType === 1 && (item.tagName.toLowerCase() === 'ul' || item.tagName.toLowerCase() === 'ol')) {
         list.appendChild(item);
       } else if (item.nodeType === 3 && item.nodeValue.trim() === '') {
-        // ignorar espacios
+        // ignorar
       } else {
         const li = document.createElement('li');
         li.style.cssText = LI_STYLE;
@@ -462,7 +467,6 @@ function processBlockElement(node, win, tag, state, context) {
     const li = document.createElement('li');
     li.style.cssText = LI_STYLE;
     const children = processContainerChildren(node, win, 'li', newState);
-    // Desenvolver párrafos dentro de li
     children.forEach(child => {
       if (child.nodeType === 1 && (child.tagName.toLowerCase() === 'p' || child.tagName.toLowerCase() === 'div')) {
         while (child.firstChild) li.appendChild(child.firstChild);
@@ -490,10 +494,7 @@ function processBlockElement(node, win, tag, state, context) {
     return tr.childNodes.length ? [tr] : [];
   }
 
-  // Bloques genéricos: p, div, blockquote, h1-h6, etc.
   const children = processContainerChildren(node, win, 'block', newState);
-
-  // Si el bloque contiene otros bloques, se desenvuelve para no anidar <p><p>
   const hasBlock = children.some(c => isBlockElement(c));
   if (hasBlock || context === 'li') {
     return children;
@@ -502,12 +503,10 @@ function processBlockElement(node, win, tag, state, context) {
   const p = document.createElement('p');
   p.style.cssText = (context === 'cell') ? P_CELL_STYLE : P_STYLE;
 
-  if (cs && (cs.textAlign === 'center' || cs.textAlign === 'right')) {
-    p.style.textAlign = cs.textAlign;
-  }
+  const align = getBlockAlign(node, cs);
+  if (align) p.style.textAlign = align;
 
   if (children.length === 0) {
-    // Preservar línea en blanco intencionada
     if (!node.querySelector || !node.querySelector('br')) {
       p.appendChild(document.createTextNode('\u00a0'));
     }
@@ -542,7 +541,6 @@ function processNode(node, win, state, context) {
     return processBlockElement(node, win, tag, state, context);
   }
 
-  // Elementos inline: propagar formato a sus hijos y devolver los hijos limpios
   const fragNodes = [];
   Array.from(node.childNodes).forEach(child => {
     if (child.nodeType === 3) {
@@ -677,7 +675,6 @@ function processContainerChildren(container, win, context, baseState) {
 
   flushListGroup();
 
-  // Limpiar espacios iniciales/finales en bloques
   if (['block','li','cell','body'].includes(context)) {
     while (output.length && output[0].nodeType === 3 && output[0].nodeValue.trim() === '') {
       output.shift();
@@ -698,33 +695,75 @@ function processContainerChildren(container, win, context, baseState) {
   return output;
 }
 
-function sanitizeBodyFromDocument(doc, win) {
-  const container = document.createElement('div');
-  const nodes = processContainerChildren(doc.body, win, 'body', {
-    bold: false, italic: false, underline: false, linkHref: null
-  });
-  nodes.forEach(n => container.appendChild(n));
-  return container.innerHTML;
+function sanitizeClipboardHtml(html) {
+  const fullHtml = /<html[\s>]/i.test(html)
+    ? html
+    : '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' + html + '</body></html>';
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(fullHtml, 'text/html');
+
+  const initialState = { bold: false, italic: false, underline: false, linkHref: null };
+
+  try {
+    if (doc.body && typeof document.createElement('div').attachShadow === 'function') {
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;height:600px;visibility:hidden;pointer-events:none;';
+      const shadow = host.attachShadow({ mode: 'open' });
+
+      if (doc.head) {
+        doc.head.querySelectorAll('style').forEach(st => {
+          const s = document.createElement('style');
+          s.textContent = st.textContent;
+          shadow.appendChild(s);
+        });
+      }
+
+      const shadowBody = document.createElement('div');
+      shadowBody.innerHTML = doc.body.innerHTML;
+      shadow.appendChild(shadowBody);
+      document.body.appendChild(host);
+
+      try {
+        const nodes = processContainerChildren(shadowBody, window, 'body', initialState);
+        const container = document.createElement('div');
+        nodes.forEach(n => container.appendChild(n));
+        return container.innerHTML;
+      } finally {
+        host.remove();
+      }
+    }
+
+    if (doc.body) {
+      const nodes = processContainerChildren(doc.body, window, 'body', initialState);
+      const container = document.createElement('div');
+      nodes.forEach(n => container.appendChild(n));
+      return container.innerHTML;
+    }
+  } catch (err) {
+    console.warn('Error limpiando HTML pegado:', err);
+  }
+
+  return '';
 }
 
-/* Pega el HTML ya limpio en el editor usando insertHTML */
 function insertSanitizedHTML(cleanHtml) {
   if (!cleanHtml || !cleanHtml.trim()) return;
   try {
-    document.execCommand('insertHTML', false, cleanHtml);
-  } catch (e) {
-    // Fallback: insertar en el rango manualmente
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount) {
-      const range = sel.getRangeAt(0);
-      range.deleteContents();
-      const temp = document.createElement('div');
-      temp.innerHTML = cleanHtml;
-      const frag = document.createDocumentFragment();
-      while (temp.firstChild) frag.appendChild(temp.firstChild);
-      range.insertNode(frag);
-      range.collapse(false);
-    }
+    const ok = document.execCommand('insertHTML', false, cleanHtml);
+    if (ok) return;
+  } catch (e) {}
+
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount) {
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const temp = document.createElement('div');
+    temp.innerHTML = cleanHtml;
+    const frag = document.createDocumentFragment();
+    while (temp.firstChild) frag.appendChild(temp.firstChild);
+    range.insertNode(frag);
+    range.collapse(false);
   }
 }
 
@@ -741,44 +780,17 @@ function handlePaste(e) {
     return;
   }
 
-  // iframe oculto para que el navegador calcule estilos de Word/Outlook
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('sandbox', 'allow-same-origin');
-  iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;height:600px;visibility:hidden;border:0;';
-
-  const cleanup = () => {
-    try { document.body.removeChild(iframe); } catch (_) {}
-  };
-
-  let processed = false;
-
-  iframe.onload = () => {
-    if (processed) return;
-    processed = true;
-    try {
-      const doc = iframe.contentDocument || iframe.contentWindow.document;
-      const win = iframe.contentWindow;
-      const cleanHtml = sanitizeBodyFromDocument(doc, win);
-      cleanup();
-      insertSanitizedHTML(cleanHtml);
-      debouncedGenerar();
-    } catch (err) {
-      cleanup();
-      document.execCommand('insertText', false, text || html);
-      debouncedGenerar();
-    }
-  };
-
-  const fullHtml = /<html[\s>]/i.test(html)
-    ? html
-    : '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' + html + '</body></html>';
-
-  iframe.srcdoc = fullHtml;
-  document.body.appendChild(iframe);
+  const cleanHtml = sanitizeClipboardHtml(html);
+  if (cleanHtml && cleanHtml.trim()) {
+    insertSanitizedHTML(cleanHtml);
+  } else if (text) {
+    document.execCommand('insertText', false, text);
+  }
+  debouncedGenerar();
 }
 
 /* ================================================================
-   SEGURIDAD EXTRA AL GENERAR (limpia drag&drop, atajos, etc.)
+   SEGURIDAD EXTRA AL GENERAR (limpia arrastres, atajos, etc.)
    ================================================================ */
 function extractCleanBodyHTML(editorEl) {
   const clone = editorEl.cloneNode(true);
@@ -792,7 +804,7 @@ function extractCleanBodyHTML(editorEl) {
     const style = el.style;
     const tag = el.tagName.toLowerCase();
 
-    const isBold = (style.fontWeight === 'bold' || parseInt(style.fontWeight, 10) >= 600) &&
+    const isBold = (style.fontWeight === 'bold' || style.fontWeight === 'bolder' || parseInt(style.fontWeight, 10) >= 600) &&
                    !['b', 'strong'].includes(tag);
     const isItalic = (style.fontStyle === 'italic' || style.fontStyle === 'oblique') &&
                      !['i', 'em'].includes(tag);
@@ -860,6 +872,8 @@ function extractCleanBodyHTML(editorEl) {
         } else {
           const p = document.createElement('p');
           p.style.cssText = P_STYLE;
+          const ta = (node.style && node.style.textAlign) || (node.getAttribute('align') || '');
+          if (ta) p.style.textAlign = ta;
           while (node.firstChild) p.appendChild(node.firstChild);
           parent.replaceChild(p, node);
           return;
@@ -873,7 +887,6 @@ function extractCleanBodyHTML(editorEl) {
       }
 
       if (tag === 'span') {
-        // Si el span ya no tiene estilo ni atributos relevantes, desenvolverlo
         const attrs = Array.from(node.attributes).filter(a => a.name !== 'style');
         if (attrs.length === 0) {
           while (node.firstChild) parent.insertBefore(node.firstChild, node);
@@ -885,7 +898,6 @@ function extractCleanBodyHTML(editorEl) {
 
   normalize(clone);
 
-  // Normalizar estilos de tabla/listas si faltan
   clone.querySelectorAll('table').forEach(t => {
     t.style.borderCollapse = 'collapse';
     t.style.width = '100%';
@@ -1375,7 +1387,7 @@ try {
 $('textoES').addEventListener('paste', handlePaste);
 $('textoEN').addEventListener('paste', handlePaste);
 
-// Evitar que al arrastrar texto desde Word se cuelen estilos
+// Evitar que al arrastrar texto desde Word/Outlook se cuelen estilos
 ['textoES','textoEN'].forEach(id => {
   $(id).addEventListener('drop', (e) => {
     e.preventDefault();
@@ -1384,26 +1396,12 @@ $('textoEN').addEventListener('paste', handlePaste);
     if (!html) {
       document.execCommand('insertText', false, text);
     } else {
-      // Reutilizar el mismo limpiador mediante un iframe
-      const iframe = document.createElement('iframe');
-      iframe.setAttribute('sandbox', 'allow-same-origin');
-      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;height:600px;visibility:hidden;border:0;';
-      iframe.onload = () => {
-        try {
-          const doc = iframe.contentDocument || iframe.contentWindow.document;
-          const cleanHtml = sanitizeBodyFromDocument(doc, iframe.contentWindow);
-          document.body.removeChild(iframe);
-          insertSanitizedHTML(cleanHtml);
-          debouncedGenerar();
-        } catch (err) {
-          document.body.removeChild(iframe);
-        }
-      };
-      const fullHtml = /<html[\s>]/i.test(html)
-        ? html
-        : '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' + html + '</body></html>';
-      iframe.srcdoc = fullHtml;
-      document.body.appendChild(iframe);
+      const cleanHtml = sanitizeClipboardHtml(html);
+      if (cleanHtml && cleanHtml.trim()) {
+        insertSanitizedHTML(cleanHtml);
+      } else if (text) {
+        document.execCommand('insertText', false, text);
+      }
     }
     debouncedGenerar();
   });
